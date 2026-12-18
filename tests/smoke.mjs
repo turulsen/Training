@@ -47,6 +47,8 @@ async function page() {
   ok(await pg.inputValue("[data-set=apiKey]") === "test-key", "barsel: API key survives reload");
   await pg.click("[data-tab=today]"); await pg.fill("#bx-q", "kb swing");
   ok(await pg.locator("[data-bxpick]").count() > 0, "barsel: exercise search finds kb swing");
+  await pg.click("[data-tab=settings]");
+  ok(/Barsel v\d+\.\d+\.\d+/.test(await pg.textContent("main")), "barsel: version shown in Setup");
   for (const t of ["week", "data", "tests"]) await pg.click(`[data-tab=${t}]`);
   ok(pg.errors.length === 0, `barsel: no JS errors ${pg.errors.join(" | ")}`);
 }
@@ -75,6 +77,7 @@ async function page() {
   ok((await pg.textContent("#streak")).includes("1"), "move: streak counts today after reload");
   ok(await pg.isVisible("text=Løbetur 1 af 30"), "move: run marked done and kept after reload");
   for (const t of ["progress", "settings"]) await pg.click(`[data-tab=${t}]`);
+  ok(/Move v\d+\.\d+\.\d+/.test(await pg.textContent("main")), "move: version shown in Indstillinger");
   ok(pg.errors.length === 0, `move: no JS errors ${pg.errors.join(" | ")}`);
 }
 

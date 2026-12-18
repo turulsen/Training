@@ -169,7 +169,8 @@ function viewSettings() {
     <div class="row between" style="margin-top:8px"><span>Løbetur nr.</span><span class="row"><button data-runadj="-1">−</button><b>${S.runIdx + 1}</b><button data-runadj="1">+</button></span></div>
     <div class="muted small">Løber du allerede lidt? Spring frem til en tur, du klarer komfortabelt.</div></div>
   <div class="card"><h2>Backup</h2><div class="muted small">Alt ligger kun på denne telefon.</div>
-    <div class="row wrap" style="margin-top:8px"><button data-act="export">Eksportér</button><button data-act="import">Importér</button><input type="file" id="imp" accept="application/json" hidden></div></div>`;
+    <div class="row wrap" style="margin-top:8px"><button data-act="export">Eksportér</button><button data-act="import">Importér</button><input type="file" id="imp" accept="application/json" hidden></div></div>
+  <div class="muted small" style="text-align:center;padding:8px 0 16px">Move v${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</div>`;
 }
 
 function render() {

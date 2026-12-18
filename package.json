@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "for f in *.js her/*.js; do node --check $f || exit 1; done",
-    "test": "npm run check && node tests/smoke.mjs"
+    "check": "for f in *.js her/*.js scripts/*.mjs; do node --check $f || exit 1; done",
+    "test": "npm run check && node tests/smoke.mjs",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": { "playwright": "^1.49.0" }
 }

@@ -353,7 +353,8 @@ function viewSettings() {
     <label class="field"><span>Proxy URL (only if Sync says the browser blocked it)</span><input type="url" data-set="proxy" value="${esc(s.proxy)}" placeholder="https://your-worker.workers.dev"></label>
     <button class="primary" data-action="sync">Test sync</button></div>
   <div class="card"><h2>Backup</h2><div class="muted small">Your logs live in this browser only. Export now and then.</div>
-    <div class="row wrap" style="margin-top:8px"><button data-action="export">Export JSON</button><label class="row"><button data-action="import">Import JSON</button><input type="file" accept="application/json" id="imp" hidden></label></div></div>`;
+    <div class="row wrap" style="margin-top:8px"><button data-action="export">Export JSON</button><label class="row"><button data-action="import">Import JSON</button><input type="file" accept="application/json" id="imp" hidden></label></div></div>
+  <div class="muted small mono" style="text-align:center;padding:8px 0 16px">Barsel v${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</div>`;
 }
 
 // ---- Events -----------------------------------------------------------------

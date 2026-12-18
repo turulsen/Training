@@ -1,6 +1,11 @@
 # Changelog
 
-## 2026-12-18
+Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https://semver.org).
+Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
+
+## [Unreleased]
+
+## [1.0.0] – 2026-12-18
 ### Added
 - Barsel: 15-week plan (Jan–Apr 2027) – GO sessions, VO2max intervals, Z2, small sessions, tests in week 1 and 15
 - Barsel: intervals.icu sync – readiness from HRV/RHR/sleep, run km, HR zones, HRV and VO2max trends
@@ -11,6 +16,7 @@
 - Move: Danish, brown + neon pink/green theme, "Se hvordan" how-to links
 - Icons for both apps
 - Protocol, roadmap, issue templates, CI with smoke tests
+- Versioning and releases: version shown in Setup/Indstillinger, tagged GitHub releases, cache-busted assets
 
 ### Fixed
 - Barsel: intervals.icu API key lost after reload – key now stored separately and synced data slimmed so storage can't fill up
