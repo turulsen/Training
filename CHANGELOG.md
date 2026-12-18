@@ -4,8 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Added
+- Barsel: auto-sync from intervals.icu on open and when returning to the app (if data is older than 30 min)
+
 ### Changed
 - Move: lighter brown background (her feedback)
+
+### Fixed
+- Barsel: app left open overnight kept showing yesterday – it now jumps to the new day when you return to it
 
 ## [1.0.0] – 2026-12-18
 ### Added

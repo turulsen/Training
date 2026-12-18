@@ -23,6 +23,7 @@ const ok = (cond, msg) => { console.log(`${cond ? "✓" : "✗"} ${msg}`); if (!
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox"] });
 async function page() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route("https://intervals.icu/**", r => r.fulfill({ status: 401, body: "" }));  // never hit the real API from tests
   const pg = await ctx.newPage(); pg.errors = [];
   pg.on("pageerror", e => pg.errors.push(e.message));
   await pg.addInitScript(clock);
@@ -62,6 +63,26 @@ async function page() {
   await pg.click("[data-small=pullReps][data-step='5']");
   await pg.reload();
   ok((await pg.locator("text=5/25").count()) > 0, "barsel: daily progress saved even when storage was full");
+}
+
+// ---- Barsel: day rollover + auto-sync (mocked intervals.icu) ----
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const pg = await ctx.newPage(); const errors = []; pg.on("pageerror", e => errors.push(e.message));
+  let calls = 0;
+  await ctx.route("https://intervals.icu/**", r => { calls++; r.fulfill({ contentType: "application/json", body: r.request().url().includes("activities")
+    ? JSON.stringify([{ id: "a1", name: "Morning run", type: "Run", start_date_local: "2027-01-11T07:00:00", distance: 6000, moving_time: 2100, calories: 400, average_heartrate: 128, junk: "x".repeat(5000) }])
+    : JSON.stringify([{ id: "2027-01-11", hrv: 60, restingHR: 47 }]) }); });
+  await pg.addInitScript(`window.__t=new Date('${FIXED}').getTime();const _D=Date;window.Date=class extends _D{constructor(...a){a.length?super(...a):super(window.__t)}static now(){return window.__t}};localStorage.setItem('barsel:apikey','k');`);
+  await pg.goto(`${base}/index.html`); await pg.waitForTimeout(500);
+  ok(calls >= 2, "barsel: auto-sync on open");
+  ok(await pg.isVisible("text=Morning run"), "barsel: auto-synced run shown on Today");
+  ok(!(await pg.evaluate("localStorage.getItem('barsel:v1')")).includes("xxxxx"), "barsel: unused API fields not stored");
+  await pg.evaluate("window.__t += 86400000; document.dispatchEvent(new Event('visibilitychange'))");
+  await pg.waitForTimeout(200);
+  ok((await pg.textContent("#hdr-title")).includes("12 Jan"), "barsel: jumps to the new day when returning to the app");
+  ok(errors.length === 0, `barsel: no JS errors in sync test ${errors.join(" | ")}`);
+  await ctx.close();
 }
 
 // ---- Move (hers) ----

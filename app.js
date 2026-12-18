@@ -62,7 +62,8 @@ async function api(path) {
   if (!res.ok) throw new Error(`intervals.icu answered ${res.status}`);
   return res.json();
 }
-async function sync() {
+async function sync(quiet = false) {
+  if (sync.busy) return; sync.busy = true;
   const btn = $("#sync-btn"); btn.textContent = "…";
   try {
     const newest = iso(new Date()), oldest = iso(addDays(new Date(), -70));
@@ -71,12 +72,12 @@ async function sync() {
       api(`/activities?oldest=${oldest}&newest=${newest}&fields=${ACT_FIELDS.join(",")}`),
     ]);
     S.cache = { wellness: wellness.map(w => pick(w, WELL_FIELDS)), activities: activities.map(a => pick(a, ACT_FIELDS)), fetchedAt: new Date().toISOString() };
-    save(); toast(`Synced ${activities.length} activities`); render();
+    save(); if (!quiet) toast(`Synced ${activities.length} activities`); render();
   } catch (e) {
     const cors = e instanceof TypeError;
-    toast(cors ? "Blocked by the browser – add a proxy URL under Setup" : e.message);
+    if (!quiet || !(e.message || "").startsWith("Add your")) toast(cors ? "Blocked by the browser – add a proxy URL under Setup" : e.message);
     console.error(e);
-  } finally { btn.textContent = "Sync"; }
+  } finally { btn.textContent = "Sync"; sync.busy = false; }
 }
 
 // ---- Derived data -----------------------------------------------------------
@@ -414,6 +415,22 @@ function bind() {
   };
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
-$("#sync-btn").onclick = sync;
+$("#sync-btn").onclick = () => sync(false);
 render();
-document.addEventListener("visibilitychange", () => { if (document.hidden) { document.activeElement?.dispatchEvent(new Event("input")); save(); } });
+
+// Coming back to the app: jump to the new day if the date changed, and auto-sync if data is older than 30 min.
+let shownToday = iso(new Date());
+const AUTO_SYNC_MIN = 30;
+function onReturn() {
+  const now = iso(new Date());
+  if (now !== shownToday) { if (iso(viewDate) === shownToday) viewDate = new Date(); shownToday = now; render(); }
+  const age = S.cache.fetchedAt ? (Date.now() - new Date(S.cache.fetchedAt).getTime()) / 60000 : Infinity;
+  if (S.settings.apiKey && age > AUTO_SYNC_MIN && navigator.onLine !== false) sync(true);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { document.activeElement?.dispatchEvent(new Event("input")); save(); }
+  else onReturn();
+});
+window.addEventListener("pageshow", onReturn);
+setInterval(() => { if (!document.hidden) onReturn(); }, 60000);
+onReturn();
