@@ -4,116 +4,117 @@
 // ---- Run journey: 30 sessions to 5K ----------------------------------------
 // run = total running minutes, cont = longest continuous run in the session
 const RUNS = [
-  ["8 × (1 min run + 1½ min walk)", 8, 1], ["8 × (1 min run + 1½ min walk)", 8, 1], ["8 × (1 min run + 1½ min walk)", 8, 1],
-  ["6 × (1½ min run + 2 min walk)", 9, 1.5], ["6 × (1½ min run + 2 min walk)", 9, 1.5], ["6 × (1½ min run + 2 min walk)", 9, 1.5],
-  ["2 × (1½ run + 1½ walk + 3 run + 3 walk)", 9, 3], ["2 × (1½ run + 1½ walk + 3 run + 3 walk)", 9, 3], ["2 × (1½ run + 1½ walk + 3 run + 3 walk)", 9, 3],
-  ["3 run, 1½ walk, 5 run, 2½ walk, 3 run, 1½ walk, 5 run", 16, 5], ["3 run, 1½ walk, 5 run, 2½ walk, 3 run, 1½ walk, 5 run", 16, 5], ["3 run, 1½ walk, 5 run, 2½ walk, 3 run, 1½ walk, 5 run", 16, 5],
-  ["3 × (5 min run + 3 min walk)", 15, 5], ["2 × (8 min run + 3 min walk)", 16, 8], ["2 × (10 min run + 2 min walk)", 20, 10],
-  ["5 run, 3 walk, 8 run, 3 walk, 5 run", 18, 8], ["2 × (12 min run + 2 min walk)", 24, 12], ["18 min run, no walking", 18, 18],
-  ["20 min run, no walking", 20, 20], ["2 × (12 min run + 1 min walk)", 24, 12], ["22 min run", 22, 22],
-  ["24 min run", 24, 24], ["25 min run", 25, 25], ["2 × (15 min run + 1 min walk)", 30, 15],
-  ["27 min run", 27, 27], ["28 min run", 28, 28], ["30 min run", 30, 30],
-  ["30 min run", 30, 30], ["32 min run", 32, 32], ["5K – the whole way, as slowly as you like", 35, 35],
+  ["8 × (1 min løb + 1½ min gang)", 8, 1], ["8 × (1 min løb + 1½ min gang)", 8, 1], ["8 × (1 min løb + 1½ min gang)", 8, 1],
+  ["6 × (1½ min løb + 2 min gang)", 9, 1.5], ["6 × (1½ min løb + 2 min gang)", 9, 1.5], ["6 × (1½ min løb + 2 min gang)", 9, 1.5],
+  ["2 × (1½ løb + 1½ gang + 3 løb + 3 gang)", 9, 3], ["2 × (1½ løb + 1½ gang + 3 løb + 3 gang)", 9, 3], ["2 × (1½ løb + 1½ gang + 3 løb + 3 gang)", 9, 3],
+  ["3 løb, 1½ gang, 5 løb, 2½ gang, 3 løb, 1½ gang, 5 løb", 16, 5], ["3 løb, 1½ gang, 5 løb, 2½ gang, 3 løb, 1½ gang, 5 løb", 16, 5], ["3 løb, 1½ gang, 5 løb, 2½ gang, 3 løb, 1½ gang, 5 løb", 16, 5],
+  ["3 × (5 min løb + 3 min gang)", 15, 5], ["2 × (8 min løb + 3 min gang)", 16, 8], ["2 × (10 min løb + 2 min gang)", 20, 10],
+  ["5 løb, 3 gang, 8 løb, 3 gang, 5 løb", 18, 8], ["2 × (12 min løb + 2 min gang)", 24, 12], ["18 min løb uden pause", 18, 18],
+  ["20 min løb uden pause", 20, 20], ["2 × (12 min løb + 1 min gang)", 24, 12], ["22 min løb", 22, 22],
+  ["24 min løb", 24, 24], ["25 min løb", 25, 25], ["2 × (15 min løb + 1 min gang)", 30, 15],
+  ["27 min løb", 27, 27], ["28 min løb", 28, 28], ["30 min løb", 30, 30],
+  ["30 min løb", 30, 30], ["32 min løb", 32, 32], ["5 km – hele vejen, så langsomt du vil", 35, 35],
 ].map(([d, run, cont], i) => ({ n: i + 1, d, run, cont }));
-const RUN_MILESTONES = [[1, "First run"], [10, "5 minutes non-stop"], [15, "10 minutes non-stop"], [19, "20 minutes non-stop"], [30, "5K"]];
+const RUN_MILESTONES = [[1, "Første løbetur"], [10, "5 min uden stop"], [15, "10 min uden stop"], [19, "20 min uden stop"], [30, "5 km"]];
 const RUN_TIPS = [
-  "5 min brisk walk before, 5 min walk after. Always.",
-  "Slow enough to talk in full sentences. If you can't, slow down – slower than feels right is right.",
-  "Too hard? Tap 'too hard' and you repeat it next time. Repeating is part of the plan, not failing it.",
-  "Garmin: set Run/Walk alerts on the watch for the interval sessions, or just follow the app.",
-  "In barefoot shoes, let calves and feet adapt – if calves or Achilles stay sore the next day, repeat the session.",
+  "5 min rask gang før og 5 min gang efter. Altid.",
+  "Så langsomt at du kan tale i hele sætninger. Kan du ikke det, så sæt tempoet ned – langsommere end det føles rigtigt, er rigtigt.",
+  "For hårdt? Tryk ‘For hårdt’, så gentager du turen næste gang. Gentagelser er en del af planen, ikke et nederlag.",
+  "Garmin: sæt løb/gå-alarmer på uret til intervalturene, eller følg bare appen.",
+  "I barfodssko skal lægge og fødder have tid til at vænne sig – er læggen eller akillessenen stadig øm dagen efter, så gentag turen.",
 ];
 
 // ---- Strength: 4 levels, level up after 6 home sessions ---------------------
 // Each slot offers 3 options; her favourites come first. Swap freely – all options train the same thing.
-const LEVEL_NAMES = ["Bodyweight", "Bodyweight+", "Light load", "Load"];
+const LEVEL_NAMES = ["Kropsvægt", "Kropsvægt+", "Let vægt", "Vægt"];
 const SESSIONS_PER_LEVEL = 6;
+// Option format: "Danish name|sets × reps|English search term for the how-to link"
 const SLOTS = {
-  squat: { title: "Squat", focus: "quads + glutes", L: [
-    ["Air squat, 3 s down|3 × 15", "Sumo squat + 3 pulses at the bottom|3 × 12", "Squat hold 20 s + 10 squats|3 rounds"],
-    ["1½ squat (down, half up, down, up)|3 × 12", "Sumo squat pulses|3 × 20", "Narrow squat, 3 s down|3 × 15"],
-    ["Goblet squat 10 kg|3 × 12", "Sumo goblet squat 10 kg|3 × 12", "1½ goblet squat 10 kg|3 × 10"],
-    ["Goblet squat 10 kg, 3 s down + 1 s pause|4 × 12", "Heels-raised goblet squat 10 kg (quads!)|4 × 12", "Sumo squat holding 24 kg KB by the horns|4 × 10"]] },
-  hip: { title: "Hip raise", focus: "glutes", L: [
-    ["Glute bridge, 2 s squeeze at top|3 × 15", "Frog pump (soles together)|3 × 20", "Bridge march|3 × 10 / side"],
-    ["Single-leg glute bridge|3 × 10 / side", "Glute bridge, feet on sofa|3 × 15", "Bridge hold 30 s + 15 pulses|3 rounds"],
-    ["Hip thrust, shoulders on sofa|3 × 15", "Hip thrust with 10 kg KB on hips|3 × 15", "Single-leg hip thrust on sofa|3 × 8 / side"],
-    ["Hip thrust with 24 kg KB on hips (towel under it)|4 × 12", "Single-leg hip thrust holding 10 kg|3 × 10 / side", "1½ hip thrust with 10 kg|3 × 10"]] },
-  fours: { title: "All fours", focus: "glutes", L: [
-    ["Kickback on all fours|3 × 15 / side", "Leg raise on all fours, straight leg|3 × 15 / side", "Fire hydrant|3 × 12 / side"],
-    ["Kickback + 2 s hold at the top|3 × 15 / side", "Straight-leg raise on all fours + 10 pulses|3 × 12 / side", "Fire hydrant into kickback|3 × 10 / side"],
-    ["Kickback with mini band|3 × 15 / side", "Straight-leg raise with mini band|3 × 15 / side", "Banded fire hydrant|3 × 12 / side"],
-    ["Kickback with mini band, 3 s down|4 × 15 / side", "Elbows-down banded kickback|4 × 15 / side", "Banded 'rainbow' (leg sweeps over)|3 × 10 / side"]] },
-  core: { title: "Pilates core", focus: "deep core", L: [
-    ["Dead bug, head down|3 × 8 / side", "Toe taps, head down|3 × 10 / side", "Bird dog|3 × 8 / side"],
-    ["Dead bug, straight legs|3 × 8 / side", "Single-leg stretch, head DOWN on the mat|3 × 10 / side", "Forearm plank|3 × 30 s"],
-    ["Leg lowers, head down|3 × 10", "Side plank on knee|3 × 30 s / side", "Plank with shoulder taps|3 × 16"],
-    ["Hollow hold, head down|3 × 20 s", "Side plank + hip dips|3 × 10 / side", "Plank to downward dog|3 × 10"]] },
-  lunge: { title: "Lunge", focus: "quads + glutes", L: [
-    ["Reverse lunge|3 × 10 / side", "Curtsy lunge|3 × 8 / side", "Split squat, hand on chair|3 × 10 / side"],
-    ["Reverse lunge + knee drive|3 × 10 / side", "Split squat, 3 s down|3 × 10 / side", "Lateral lunge|3 × 8 / side"],
-    ["Bulgarian split squat (back foot on sofa)|3 × 8 / side", "Reverse lunge holding 10 kg|3 × 10 / side", "Step-up on a sturdy chair|3 × 10 / side"],
-    ["Bulgarian split squat holding 10 kg|3 × 10 / side", "Curtsy lunge holding 10 kg|3 × 10 / side", "Step-up holding 10 kg|3 × 10 / side"]] },
-  hinge: { title: "Hinge", focus: "glutes + hamstrings", L: [
-    ["Frog pump|3 × 25", "Single-leg reach (balance RDL)|3 × 8 / side", "Good morning, hands on hips|3 × 15"],
-    ["KB deadlift 10 kg|3 × 15", "Single-leg RDL, bodyweight|3 × 10 / side", "Glute bridge pulses|3 × 30"],
-    ["KB deadlift 24 kg|3 × 12", "KB Romanian deadlift 10 kg, slow|3 × 12", "Single-leg RDL holding 10 kg|3 × 8 / side"],
-    ["KB Romanian deadlift 24 kg|4 × 10", "Single-leg RDL holding 10 kg|3 × 10 / side", "Sumo KB deadlift 24 kg|4 × 12"]] },
-  side: { title: "Side-lying Pilates", focus: "outer glutes + thighs", L: [
-    ["Side-lying leg lift|3 × 15 / side", "Clamshell|3 × 15 / side", "Side-lying leg circles|2 × 10 each way"],
-    ["Clamshell + 2 s hold|3 × 20 / side", "Side-lying leg lift + 10 pulses|3 × 12 / side", "Inner-thigh lift (bottom leg)|3 × 15 / side"],
-    ["Banded clamshell|3 × 20 / side", "Banded side-lying leg lift|3 × 15 / side", "Banded lateral walk|3 × 12 steps each way"],
-    ["Side plank on knee + top leg lift|3 × 10 / side", "Banded lateral walk in half squat|3 × 15 steps", "Banded clamshell, 3 s hold|4 × 15 / side"]] },
-  core2: { title: "Pilates core", focus: "deep core + back", L: [
-    ["Bird dog|3 × 8 / side", "Heel slides, back flat|3 × 10 / side", "Pelvic tilt into bridge roll-up|3 × 10"],
-    ["Bird dog, knee to elbow|3 × 8 / side", "Bear hold (knees hover)|3 × 20 s", "Swimming on stomach, small|3 × 20"],
-    ["Bear hold + shoulder taps|3 × 16", "Side plank on knee|3 × 30 s / side", "Dead bug pressing into a band|3 × 8 / side"],
-    ["Bear crawl forward/back|3 × 20 s", "Side plank + reach under|3 × 8 / side", "Dead bug, 3 s hold each rep|3 × 8 / side"]] },
+  squat: { title: "Squat", focus: "forlår + baller", L: [
+    ["Squat, 3 sek. ned|3 × 15|air squat slow tempo", "Sumo-squat + 3 pulser i bunden|3 × 12|sumo squat pulse", "Squat-hold 20 sek. + 10 squats|3 runder|squat hold"],
+    ["1½ squat (ned, halvt op, ned, op)|3 × 12|1.5 rep squat", "Sumo-squat pulser|3 × 20|sumo squat pulses", "Smal squat, 3 sek. ned|3 × 15|narrow stance squat"],
+    ["Goblet squat 10 kg|3 × 12|kettlebell goblet squat", "Sumo goblet squat 10 kg|3 × 12|sumo goblet squat", "1½ goblet squat 10 kg|3 × 10|1.5 rep goblet squat"],
+    ["Goblet squat 10 kg, 3 sek. ned + 1 sek. pause|4 × 12|pause goblet squat", "Goblet squat med hævede hæle 10 kg (forlår!)|4 × 12|heels elevated goblet squat", "Sumo-squat med 24 kg kettlebell i hornene|4 × 10|kettlebell sumo squat"]] },
+  hip: { title: "Hofteløft", focus: "baller", L: [
+    ["Hofteløft, 2 sek. klem i toppen|3 × 15|glute bridge", "Frog pump (fodsåler mod hinanden)|3 × 20|frog pump glutes", "Hofteløft med march|3 × 10 pr. side|glute bridge march"],
+    ["Hofteløft på ét ben|3 × 10 pr. side|single leg glute bridge", "Hofteløft med fødderne på sofaen|3 × 15|feet elevated glute bridge", "Hofteløft-hold 30 sek. + 15 pulser|3 runder|glute bridge hold pulses"],
+    ["Hip thrust med skuldrene på sofaen|3 × 15|bodyweight hip thrust couch", "Hip thrust med 10 kg kettlebell på hoften|3 × 15|kettlebell hip thrust", "Hip thrust på ét ben på sofaen|3 × 8 pr. side|single leg hip thrust"],
+    ["Hip thrust med 24 kg kettlebell (håndklæde under)|4 × 12|kettlebell hip thrust", "Hip thrust på ét ben med 10 kg|3 × 10 pr. side|weighted single leg hip thrust", "1½ hip thrust med 10 kg|3 × 10|1.5 rep hip thrust"]] },
+  fours: { title: "På alle fire", focus: "baller", L: [
+    ["Kickback på alle fire|3 × 15 pr. side|quadruped glute kickback", "Benløft på alle fire, strakt ben|3 × 15 pr. side|quadruped straight leg raise glutes", "Fire hydrant|3 × 12 pr. side|fire hydrant exercise"],
+    ["Kickback + 2 sek. hold i toppen|3 × 15 pr. side|glute kickback hold", "Strakt benløft på alle fire + 10 pulser|3 × 12 pr. side|quadruped leg lift pulses", "Fire hydrant til kickback|3 × 10 pr. side|fire hydrant kickback combo"],
+    ["Kickback med minibånd|3 × 15 pr. side|banded glute kickback mini band", "Strakt benløft med minibånd|3 × 15 pr. side|banded quadruped leg lift", "Fire hydrant med minibånd|3 × 12 pr. side|banded fire hydrant"],
+    ["Kickback med minibånd, 3 sek. ned|4 × 15 pr. side|banded kickback slow", "Kickback på albuerne med minibånd|4 × 15 pr. side|elbow kickback banded", "‘Regnbue’ med minibånd (benet fejer over)|3 × 10 pr. side|banded rainbow glute exercise"]] },
+  core: { title: "Pilates-core", focus: "dyb core", L: [
+    ["Dead bug, hovedet i måtten|3 × 8 pr. side|dead bug exercise", "Toe taps, hovedet i måtten|3 × 10 pr. side|pilates toe taps", "Bird dog|3 × 8 pr. side|bird dog exercise"],
+    ["Dead bug med strakte ben|3 × 8 pr. side|straight leg dead bug", "Single leg stretch, hovedet i måtten|3 × 10 pr. side|pilates single leg stretch head down", "Planke på underarmene|3 × 30 sek.|forearm plank"],
+    ["Leg lowers (bensænk), hovedet i måtten|3 × 10|pilates leg lowers", "Sideplanke på knæ|3 × 30 sek. pr. side|side plank on knee", "Planke med skulderklap|3 × 16|plank shoulder taps"],
+    ["Hollow hold, hovedet i måtten|3 × 20 sek.|hollow hold head down", "Sideplanke + hoftedyk|3 × 10 pr. side|side plank hip dips", "Planke til nedadvendt hund|3 × 10|plank to downward dog"]] },
+  lunge: { title: "Udfald", focus: "forlår + baller", L: [
+    ["Baglæns udfald|3 × 10 pr. side|reverse lunge", "Curtsy lunge (krydsudfald)|3 × 8 pr. side|curtsy lunge", "Split squat med hånd på stol|3 × 10 pr. side|assisted split squat"],
+    ["Baglæns udfald + knæløft|3 × 10 pr. side|reverse lunge knee drive", "Split squat, 3 sek. ned|3 × 10 pr. side|split squat tempo", "Sideudfald|3 × 8 pr. side|lateral lunge"],
+    ["Bulgarsk split squat (bagerste fod på sofaen)|3 × 8 pr. side|bulgarian split squat", "Baglæns udfald med 10 kg|3 × 10 pr. side|kettlebell reverse lunge", "Step-up på en solid stol|3 × 10 pr. side|step up exercise"],
+    ["Bulgarsk split squat med 10 kg|3 × 10 pr. side|weighted bulgarian split squat", "Curtsy lunge med 10 kg|3 × 10 pr. side|weighted curtsy lunge", "Step-up med 10 kg|3 × 10 pr. side|weighted step up"]] },
+  hinge: { title: "Hoftebøj", focus: "baller + baglår", L: [
+    ["Frog pump|3 × 25|frog pump", "Rækning på ét ben (balance-RDL)|3 × 8 pr. side|single leg reach balance", "Good morning, hænder på hofterne|3 × 15|bodyweight good morning"],
+    ["Kettlebell-dødløft 10 kg|3 × 15|kettlebell deadlift", "Etbens-RDL uden vægt|3 × 10 pr. side|bodyweight single leg romanian deadlift", "Hofteløft-pulser|3 × 30|glute bridge pulses"],
+    ["Kettlebell-dødløft 24 kg|3 × 12|kettlebell deadlift", "Rumænsk dødløft med 10 kg, langsomt|3 × 12|kettlebell romanian deadlift", "Etbens-RDL med 10 kg|3 × 8 pr. side|kettlebell single leg deadlift"],
+    ["Rumænsk dødløft med 24 kg|4 × 10|kettlebell romanian deadlift", "Etbens-RDL med 10 kg|3 × 10 pr. side|kettlebell single leg deadlift", "Sumo-dødløft med 24 kg|4 × 12|kettlebell sumo deadlift"]] },
+  side: { title: "Pilates på siden", focus: "yderside baller + lår", L: [
+    ["Benløft liggende på siden|3 × 15 pr. side|side lying leg raise", "Muslingen (clamshell)|3 × 15 pr. side|clamshell exercise", "Bencirkler liggende på siden|2 × 10 hver vej|pilates side lying leg circles"],
+    ["Muslingen + 2 sek. hold|3 × 20 pr. side|clamshell hold", "Benløft på siden + 10 pulser|3 × 12 pr. side|side lying leg lift pulses", "Inderlårsløft (nederste ben)|3 × 15 pr. side|side lying inner thigh lift"],
+    ["Muslingen med minibånd|3 × 20 pr. side|banded clamshell", "Benløft på siden med minibånd|3 × 15 pr. side|banded side lying leg raise", "Sidegang med minibånd|3 × 12 skridt hver vej|banded lateral walk"],
+    ["Sideplanke på knæ + benløft|3 × 10 pr. side|side plank leg lift on knee", "Sidegang med minibånd i halv squat|3 × 15 skridt|banded lateral squat walk", "Muslingen med minibånd, 3 sek. hold|4 × 15 pr. side|banded clamshell hold"]] },
+  core2: { title: "Pilates-core", focus: "dyb core + ryg", L: [
+    ["Bird dog|3 × 8 pr. side|bird dog exercise", "Hælglid med flad ryg|3 × 10 pr. side|heel slides core exercise", "Bækkenvip til rullende hofteløft|3 × 10|pilates pelvic curl bridge"],
+    ["Bird dog, knæ til albue|3 × 8 pr. side|bird dog crunch", "Bjørnehold (knæene svæver)|3 × 20 sek.|bear hold exercise", "Svømning på maven, små bevægelser|3 × 20|pilates swimming"],
+    ["Bjørnehold + skulderklap|3 × 16|bear plank shoulder taps", "Sideplanke på knæ|3 × 30 sek. pr. side|side plank on knee", "Dead bug med pres mod elastik|3 × 8 pr. side|banded dead bug"],
+    ["Bjørnegang frem og tilbage|3 × 20 sek.|bear crawl", "Sideplanke + rækning under|3 × 8 pr. side|side plank reach through", "Dead bug, 3 sek. hold hver gentagelse|3 × 8 pr. side|dead bug hold"]] },
 };
 const ARMS = [
-  ["Incline push-up (hands on table)|10", "Band row|15", "Band pull-apart (good for the neck)|15"],
-  ["Incline push-up, lower table|12", "Band row|15", "Band pull-apart|20"],
-  ["Knee push-up|10", "One-arm KB row 10 kg|12 / side", "Band pull-apart|20"],
-  ["Push-up (knees if needed for the last reps)|10", "One-arm KB row 10 kg|15 / side", "KB press 10 kg, shoulders down|8 / side"],
+  ["Skrå armbøjning (hænder på bord)|10|incline push up", "Roning med elastik|15|resistance band row", "Pull-apart med elastik (godt for nakken)|15|band pull apart"],
+  ["Skrå armbøjning, lavere bord|12|incline push up", "Roning med elastik|15|resistance band row", "Pull-apart med elastik|20|band pull apart"],
+  ["Armbøjning på knæ|10|knee push up", "Etarms-roning med 10 kg|12 pr. side|single arm kettlebell row", "Pull-apart med elastik|20|band pull apart"],
+  ["Armbøjning (på knæ til de sidste)|10|push up", "Etarms-roning med 10 kg|15 pr. side|single arm kettlebell row", "Kettlebell-pres 10 kg, skuldrene nede|8 pr. side|kettlebell overhead press"],
 ];
 const HOME = {
-  A: { title: "Booty + quads", slots: ["squat", "hip", "fours", "core"] },
-  B: { title: "Legs + thighs", slots: ["lunge", "hinge", "side", "core2"] },
+  A: { title: "Baller + forlår", slots: ["squat", "hip", "fours", "core"] },
+  B: { title: "Ben + lår", slots: ["lunge", "hinge", "side", "core2"] },
 };
-const WARMUP = "2 min: shoulder rolls × 10, chin tucks × 8 (easy on the neck), cat-cow × 8, 10 slow air squats.";
-const NECK_NOTE = "Neck: head stays on the mat in every core exercise. If your neck tightens, put a folded towel under your head and keep going with the legs.";
+const WARMUP = "2 min: skulderrul × 10, hagetræk × 8 (blidt for nakken), kat-ko × 8, 10 langsomme squats.";
+const NECK_NOTE = "Nakke: hovedet bliver i måtten i alle core-øvelser. Strammer nakken, så læg et foldet håndklæde under hovedet og fortsæt med benene.";
 
-// ---- Office snacks (toilet squats) – one per break, ~1–2 min -------------------
+// ---- Kontor-snacks – én pr. pause, ca. 1–2 min ----------------------------------
 const SNACKS = [
-  "20 air squats, 3 s down",
-  "15 sumo squats + 10 pulses",
-  "30 s squat hold + 10 squats",
-  "10 squats + 15 calf raises (good for running)",
-  "12 narrow squats + 12 sumo squats",
+  "20 squats, 3 sek. ned",
+  "15 sumo-squats + 10 pulser",
+  "30 sek. squat-hold + 10 squats",
+  "10 squats + 15 tåhævninger (godt for løbet)",
+  "12 smalle squats + 12 sumo-squats",
   "10 × 1½ squats",
-  "8 reverse lunges / side",
-  "20 squats with a 2 s pause at the bottom",
+  "8 baglæns udfald pr. side",
+  "20 squats med 2 sek. pause i bunden",
 ];
 const MINI = {
-  office: "2-minute version: 25 air squats + 15 calf raises.",
-  home: "2-minute version: 15 squats + 15 hip raises + 30 s dead bug.",
+  office: "2-minutters version: 25 squats + 15 tåhævninger.",
+  home: "2-minutters version: 15 squats + 15 hofteløft + 30 sek. dead bug.",
 };
 
 // ---- Badges --------------------------------------------------------------------
 const BADGES = [
-  { id: "first", label: "First move", test: s => s.totalActs >= 1 },
-  { id: "run1", label: "First run done", test: s => s.runIdx >= 1 },
-  { id: "run5", label: "5 min non-stop", test: s => s.bestCont >= 5 },
-  { id: "run10", label: "10 min non-stop", test: s => s.bestCont >= 10 },
-  { id: "run20", label: "20 min non-stop", test: s => s.bestCont >= 20 },
-  { id: "5k", label: "5K!", test: s => s.runIdx >= 30 },
-  { id: "lvl2", label: "Strength level 2", test: s => s.level >= 2 },
-  { id: "lvl3", label: "Strength level 3", test: s => s.level >= 3 },
-  { id: "lvl4", label: "Strength level 4", test: s => s.level >= 4 },
-  { id: "sq100", label: "100 office squats in a week", test: s => s.weekSnacks >= 6 },
-  { id: "streak7", label: "7-day streak", test: s => s.streak >= 7 },
-  { id: "streak21", label: "21-day streak", test: s => s.streak >= 21 },
-  { id: "rings1", label: "All rings closed in a week", test: s => s.ringsWeeks >= 1 },
-  { id: "rings4", label: "4 weeks of closed rings", test: s => s.ringsWeeks >= 4 },
+  { id: "first", label: "Første bevægelse", test: s => s.totalActs >= 1 },
+  { id: "run1", label: "Første løbetur", test: s => s.runIdx >= 1 },
+  { id: "run5", label: "5 min uden stop", test: s => s.bestCont >= 5 },
+  { id: "run10", label: "10 min uden stop", test: s => s.bestCont >= 10 },
+  { id: "run20", label: "20 min uden stop", test: s => s.bestCont >= 20 },
+  { id: "5k", label: "5 km!", test: s => s.runIdx >= 30 },
+  { id: "lvl2", label: "Styrke niveau 2", test: s => s.level >= 2 },
+  { id: "lvl3", label: "Styrke niveau 3", test: s => s.level >= 3 },
+  { id: "lvl4", label: "Styrke niveau 4", test: s => s.level >= 4 },
+  { id: "sq100", label: "100 kontor-squats på en uge", test: s => s.weekSnacks >= 6 },
+  { id: "streak7", label: "7 dages streak", test: s => s.streak >= 7 },
+  { id: "streak21", label: "21 dages streak", test: s => s.streak >= 21 },
+  { id: "rings1", label: "Alle ringe lukket på en uge", test: s => s.ringsWeeks >= 1 },
+  { id: "rings4", label: "4 uger med lukkede ringe", test: s => s.ringsWeeks >= 4 },
 ];
 const XP = { snack: 5, mini: 5, home: 25, run: 30, arms: 5 };
