@@ -14,3 +14,5 @@
 
 ### Fixed
 - Barsel: intervals.icu API key lost after reload – key now stored separately and synced data slimmed so storage can't fill up
+- Barsel: daily progress not saved when storage was full – logs are now kept and the synced cache is dropped instead
+- Barsel: typing reps and then tapping another field redrew the page and lost the second entry – fields now save while typing, no redraw

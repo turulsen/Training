@@ -35,17 +35,31 @@ async function page() {
   await pg.goto(`${base}/index.html`);
   ok((await pg.textContent("#hdr-week")).includes("Week 2"), "barsel: week number from start date");
   ok(await pg.isVisible("text=GO · Lower A"), "barsel: Monday shows Lower A");
-  await pg.fill("[data-go=squat][data-i='0']", "18"); await pg.press("[data-go=squat][data-i='0']", "Tab");
+  await pg.fill("[data-go=squat][data-i='0']", "18");   // no blur: must still be saved
+  await pg.fill("[data-notes]", "slept badly");
   await pg.click("[data-small=pullReps][data-step='5']");
   await pg.click("[data-tab=settings]"); await pg.fill("[data-set=apiKey]", "test-key"); await pg.click("[data-tab=today]");
   await pg.reload();
-  ok(await pg.inputValue("[data-go=squat][data-i='0']") === "18", "barsel: logged reps survive reload");
+  ok(await pg.inputValue("[data-go=squat][data-i='0']") === "18", "barsel: logged reps survive reload (typed, never blurred)");
+  ok(await pg.inputValue("[data-notes]") === "slept badly", "barsel: notes survive reload");
+  ok((await pg.textContent("[data-small=pullReps] ~ span, .mono")) !== null, "barsel: small-session counter rendered");
   await pg.click("[data-tab=settings]");
   ok(await pg.inputValue("[data-set=apiKey]") === "test-key", "barsel: API key survives reload");
   await pg.click("[data-tab=today]"); await pg.fill("#bx-q", "kb swing");
   ok(await pg.locator("[data-bxpick]").count() > 0, "barsel: exercise search finds kb swing");
   for (const t of ["week", "data", "tests"]) await pg.click(`[data-tab=${t}]`);
   ok(pg.errors.length === 0, `barsel: no JS errors ${pg.errors.join(" | ")}`);
+}
+
+// ---- Barsel: storage nearly full from an old oversized cache ----
+{
+  const pg = await page();
+  await pg.goto(`${base}/index.html`);
+  await pg.evaluate("localStorage.clear(); localStorage.setItem('barsel:v1', JSON.stringify({settings:{start:'2027-01-04'}, days:{}, cache:{wellness:[],activities:[{name:'x'.repeat(2500000)}],fetchedAt:'2026-12-18'}}))");
+  await pg.reload();
+  await pg.click("[data-small=pullReps][data-step='5']");
+  await pg.reload();
+  ok((await pg.locator("text=5/25").count()) > 0, "barsel: daily progress saved even when storage was full");
 }
 
 // ---- Move (hers) ----

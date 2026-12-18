@@ -362,15 +362,15 @@ function bind() {
   document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { const n = +b.dataset.nav; viewDate = n === 0 ? new Date() : addDays(viewDate, n); render(); });
   document.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { viewDate = addDays(viewDate, +b.dataset.wk); render(); });
   document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { viewDate = new Date(b.dataset.goto + "T12:00:00"); tab = "today"; render(); });
-  document.querySelectorAll("[data-go]").forEach(i => i.onchange = () => { const d = D(); (d.go[i.dataset.go] ||= [])[+i.dataset.i] = i.value === "" ? "" : +i.value; save(); render(); });
+  document.querySelectorAll("[data-go]").forEach(i => { const store = () => { const d = D(); (d.go[i.dataset.go] ||= [])[+i.dataset.i] = i.value === "" ? "" : +i.value; save(); }; i.oninput = store; i.onchange = () => { store(); const cb = i.closest(".ex")?.querySelector("[data-item]"); if (cb && i.value !== "") cb.checked = true; }; });
   document.querySelectorAll("[data-item]").forEach(i => i.onchange = () => { const d = D(); d.items ||= {}; d.items[i.dataset.item] = i.checked; if (!i.checked) d.goDone = false; save(); render(); });
   document.querySelectorAll("[data-test]").forEach(i => i.onchange = () => { const [w, k] = i.dataset.test.split(":"); S.tests[w][k] = i.type === "number" && i.value !== "" ? +i.value : i.value; save(); if (tab === "tests") render(); });
   document.querySelectorAll("[data-godone]").forEach(i => i.onchange = () => { D().goDone = i.checked; save(); render(); });
   document.querySelectorAll("[data-cardio]").forEach(i => i.onchange = () => { D().cardio[i.dataset.cardio] = i.checked; save(); });
   document.querySelectorAll("[data-small]").forEach(b => b.onclick = () => { const d = D(), k = b.dataset.small; d.small[k] = Math.max(0, (d.small[k] || 0) + +b.dataset.step); save(); render(); });
   document.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => { D().feel = +b.dataset.feel; save(); render(); });
-  document.querySelectorAll("[data-notes]").forEach(t => t.onchange = () => { D().notes = t.value; save(); });
-  document.querySelectorAll("[data-kcal]").forEach(i => i.onchange = () => { D().kcal = i.value === "" ? null : +i.value; save(); render(); });
+  document.querySelectorAll("[data-notes]").forEach(t => t.oninput = t.onchange = () => { D().notes = t.value; save(); });
+  document.querySelectorAll("[data-kcal]").forEach(i => { const store = () => { D().kcal = i.value === "" ? null : +i.value; save(); const bar = i.closest(".card")?.querySelector(".bar > i"); if (bar) bar.style.width = Math.min(100, Math.round((+i.value || 0) / S.settings.kcalTarget * 100)) + "%"; }; i.oninput = i.onchange = store; });
   document.querySelectorAll("[data-set]").forEach(i => { const store = () => { const k = i.dataset.set; S.settings[k] = k === "kcalTarget" ? +i.value : i.value.trim(); save(); }; i.oninput = store; i.onchange = () => { store(); toast("Saved"); }; });
   document.querySelectorAll("[data-eq]").forEach(i => i.onchange = () => { S.settings.eq[i.dataset.eq] = i.checked; save(); toast("Saved"); });
   document.querySelectorAll("[data-action]").forEach(b => b.onclick = () => {
@@ -415,3 +415,4 @@ function bind() {
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
 $("#sync-btn").onclick = sync;
 render();
+document.addEventListener("visibilitychange", () => { if (document.hidden) { document.activeElement?.dispatchEvent(new Event("input")); save(); } });
