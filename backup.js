@@ -49,7 +49,18 @@ function GHBackup({ path, tokenSlot, label, snapshot, restore, hasLocalData, onC
       return true;
     } catch (e) { setMeta({ error: e.message }); return false; }
   }
+  // Write any other JSON file to the same repo (used for the daily intervals.icu export).
+  async function putFile(name, obj, message) {
+    if (!token()) return false;
+    const u = `https://api.github.com/repos/${GH_REPO}/contents/${name}`;
+    const cur = await fetch(u + "?ref=main", { headers: headers(), cache: "no-store" });
+    const sha = cur.ok ? (await cur.json()).sha : null;
+    const r = await fetch(u, { method: "PUT", headers: { ...headers(), "Content-Type": "application/json" },
+      body: JSON.stringify({ message, content: enc(JSON.stringify(obj)), branch: "main", ...(sha ? { sha } : {}) }) });
+    return r.ok;
+  }
   return {
+    putFile,
     schedule() { if (!token()) return; clearTimeout(timer); timer = setTimeout(() => push(), 30000); },
     flush() { clearTimeout(timer); return push(); },
     restoreIfEmpty,
