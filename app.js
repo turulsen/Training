@@ -1,0 +1,280 @@
+// Barsel training – app. Data stays in this browser (localStorage). intervals.icu is read with your own API key.
+const KEY = "barsel:v1";
+const DEFAULTS = {
+  settings: { start: "2027-01-04", athleteId: "0", apiKey: "", proxy: "", kcalTarget: 1000,
+    eq: { rings: false, kb16: false, vest: false } },
+  days: {}, tests: { w1: {}, w15: {} }, cache: { wellness: [], activities: [], fetchedAt: null },
+};
+let S = load();
+let tab = "today";
+let viewDate = new Date();
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (!s) return structuredClone(DEFAULTS);
+    return { ...structuredClone(DEFAULTS), ...s, settings: { ...DEFAULTS.settings, ...s.settings, eq: { ...DEFAULTS.settings.eq, ...(s.settings || {}).eq } } };
+  } catch { return structuredClone(DEFAULTS); }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast("Could not save – storage full?"); } }
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fmtDay = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
+function day(dateIso) { return S.days[dateIso] ||= { go: {}, small: {}, cardio: {}, feel: null, kcal: null, notes: "", goDone: false }; }
+
+// Last logged value for an exercise key before a date (for "last time" hints)
+function lastFor(key, beforeIso) {
+  const dates = Object.keys(S.days).filter(d => d < beforeIso).sort().reverse();
+  for (const d of dates) { const v = S.days[d].go?.[key]; if (v && v.some(x => x !== "" && x != null)) return { date: d, v }; }
+  return null;
+}
+
+// ---- intervals.icu ---------------------------------------------------------
+async function api(path) {
+  const { apiKey, proxy, athleteId } = S.settings;
+  if (!apiKey) throw new Error("Add your intervals.icu API key under Setup.");
+  const base = (proxy || "https://intervals.icu").replace(/\/$/, "");
+  const res = await fetch(`${base}/api/v1/athlete/${encodeURIComponent(athleteId || "0")}${path}`,
+    { headers: { Authorization: "Basic " + btoa("API_KEY:" + apiKey), Accept: "application/json" } });
+  if (!res.ok) throw new Error(`intervals.icu answered ${res.status}`);
+  return res.json();
+}
+async function sync() {
+  const btn = $("#sync-btn"); btn.textContent = "…";
+  try {
+    const newest = iso(new Date()), oldest = iso(addDays(new Date(), -70));
+    const [wellness, activities] = await Promise.all([
+      api(`/wellness?oldest=${oldest}&newest=${newest}`),
+      api(`/activities?oldest=${oldest}&newest=${newest}`),
+    ]);
+    S.cache = { wellness, activities, fetchedAt: new Date().toISOString() };
+    save(); toast(`Synced ${activities.length} activities`); render();
+  } catch (e) {
+    const cors = e instanceof TypeError;
+    toast(cors ? "Blocked by the browser – add a proxy URL under Setup" : e.message);
+    console.error(e);
+  } finally { btn.textContent = "Sync"; }
+}
+
+// ---- Derived data -----------------------------------------------------------
+function wellnessOn(dIso) { return S.cache.wellness.find(w => w.id === dIso); }
+function readiness(dIso) {
+  const today = wellnessOn(dIso);
+  const prev = S.cache.wellness.filter(w => w.id < dIso).sort((a, b) => a.id < b.id ? 1 : -1).slice(0, 7);
+  const avg = k => { const v = prev.map(w => w[k]).filter(x => x != null); return v.length >= 3 ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  if (!today) return null;
+  const hrvAvg = avg("hrv"), rhrAvg = avg("restingHR");
+  let level = "ok", why = [];
+  if (today.hrv != null && hrvAvg && today.hrv < hrvAvg * 0.9) { level = "bad"; why.push(`HRV ${Math.round(today.hrv)} vs 7-day ${Math.round(hrvAvg)}`); }
+  if (today.restingHR != null && rhrAvg && today.restingHR > rhrAvg + 5) { level = level === "bad" ? "bad" : "warn"; why.push(`resting HR ${today.restingHR} vs ${Math.round(rhrAvg)}`); }
+  if (today.sleepSecs != null && today.sleepSecs < 5.5 * 3600) { level = level === "bad" ? "bad" : "warn"; why.push(`sleep ${(today.sleepSecs / 3600).toFixed(1)} h`); }
+  return { level, why, today, hrvAvg, rhrAvg };
+}
+function actsOn(dIso) { return S.cache.activities.filter(a => (a.start_date_local || "").slice(0, 10) === dIso); }
+function weekStart(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const wd = (x.getDay() + 6) % 7; return addDays(x, -wd); }
+function isRun(a) { return /run/i.test(a.type || ""); }
+
+// ---- Views ------------------------------------------------------------------
+function render() {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  const p = dayPlan(viewDate, S.settings.start, S.settings.eq);
+  $("#hdr-week").textContent = p.preStart ? `Starts ${S.settings.start} · preview week 1` : p.done ? "Block finished" : `Week ${p.week} / 15 · ${p.phase}`;
+  $("#hdr-title").textContent = { today: fmtDay(viewDate), week: "This week", data: "Data", tests: "Tests", settings: "Setup" }[tab];
+  $("#view").innerHTML = { today: viewToday, week: viewWeek, data: viewData, tests: viewTests, settings: viewSettings }[tab](p);
+  bind();
+}
+
+function viewToday(p) {
+  const dIso = iso(viewDate), D = day(dIso), r = readiness(dIso);
+  const acts = actsOn(dIso), kcalActs = acts.reduce((s, a) => s + (a.calories || 0), 0);
+  const kcal = D.kcal ?? null, target = S.settings.kcalTarget;
+  let h = `<div class="row between"><button data-nav="-1">‹ Prev</button>${dIso !== iso(new Date()) ? '<button data-nav="0">Today</button>' : ""}<button data-nav="1">Next ›</button></div>`;
+  if (p.deload) h += `<div class="card notice">Deload week. Fewer rounds, no finishers, shorter intervals. Let the fatigue go.</div>`;
+
+  // Readiness
+  if (r) {
+    const label = { ok: "Go as planned", warn: "Go, but cap effort – skip the finisher", bad: "Swap GO for small sessions + Z2" }[r.level];
+    h += `<div class="card"><div class="row between"><h2>Readiness</h2><span class="pill ${r.level}">${r.level.toUpperCase()}</span></div>
+      <div>${label}</div><div class="muted small">${r.why.join(" · ") || "HRV, resting HR and sleep in normal range"}</div>
+      <div class="muted small mono">HRV ${r.today.hrv ?? "–"} · RHR ${r.today.restingHR ?? "–"} · sleep ${r.today.sleepSecs ? (r.today.sleepSecs / 3600).toFixed(1) + " h" : "–"}</div></div>`;
+  } else h += `<div class="card muted small">No wellness data for this day yet – tap Sync after your watch has synced.</div>`;
+
+  // GO
+  if (p.go) {
+    h += `<div class="card go"><div class="row between"><h2>GO · ${esc(p.go.title)}</h2><span class="pill">30 min · cot nap</span></div>`;
+    for (const b of p.go.blocks) {
+      h += `<h3>${esc(b.name)}</h3>`;
+      for (const it of b.items) {
+        h += `<div class="ex"><div class="name">${esc(it.ex)}</div>${it.rx ? `<div class="rx">${esc(it.rx)}</div>` : ""}`;
+        if (it.log === "rounds" || it.log === "sets") {
+          const vals = D.go[it.key] || [], last = lastFor(it.key, dIso);
+          if (last) h += `<div class="prev">last ${last.date.slice(5)}: ${last.v.filter(x => x !== "").join(" / ")}</div>`;
+          h += `<div class="inputs">${Array.from({ length: it.n }, (_, i) => `<input type="number" inputmode="numeric" placeholder="${it.log === "rounds" ? "R" : "S"}${i + 1}" data-go="${it.key}" data-i="${i}" value="${esc(vals[i] ?? "")}">`).join("")}</div>`;
+        }
+        if (it.log === "test") {
+          const wk = p.week >= 15 ? "w15" : "w1";
+          h += `<div class="inputs"><input type="number" inputmode="numeric" data-test="${wk}:${it.key}" value="${esc(S.tests[wk][it.key] ?? "")}" placeholder="reps"></div>`;
+        }
+        h += `</div>`;
+      }
+    }
+    h += `<label class="check" style="margin-top:10px"><input type="checkbox" data-godone ${D.goDone ? "checked" : ""}><span>Session done</span></label></div>`;
+  }
+
+  // Cardio
+  p.cardio.forEach((c, i) => {
+    h += `<div class="card"><label class="check"><input type="checkbox" data-cardio="${i}" ${D.cardio[i] ? "checked" : ""}>
+      <div><h2 style="margin:0">${esc(c.title)}</h2><div class="muted small">${esc(c.rx)}</div></div></label></div>`;
+  });
+
+  // Small sessions
+  h += `<div class="card"><h2>Small sessions · baby awake</h2>`;
+  for (const s of p.small) {
+    const v = D.small[s.key] || 0, pct = Math.min(100, Math.round(v / s.target * 100));
+    h += `<div class="ex"><div class="row between"><div><div class="name">${esc(s.title)}</div><div class="rx">${esc(s.rx)}</div></div>
+      <div class="row"><button class="big" data-small="${s.key}" data-step="-${s.step}">−</button><span class="mono" style="min-width:56px;text-align:center">${v}/${s.target}</span><button class="big" data-small="${s.key}" data-step="${s.step}">+</button></div></div>
+      <div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  }
+  h += `</div>`;
+
+  // kcal + activities
+  const shown = kcal ?? null, pct = shown ? Math.min(100, Math.round(shown / target * 100)) : 0;
+  h += `<div class="card"><div class="row between"><h2>Active kcal</h2><span class="pill">target ${target}</span></div>
+    <div class="muted small">Copy Garmin's daily "active calories" in the evening. Treat it as a guide – wrist estimates are often 20–40% off.</div>
+    <div class="row" style="margin-top:8px"><input type="number" inputmode="numeric" data-kcal value="${esc(shown ?? "")}" placeholder="Garmin active kcal"></div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    ${acts.length ? `<table style="margin-top:10px"><tr><th>Synced activity</th><th class="num">min</th><th class="num">avg HR</th><th class="num">kcal</th></tr>${acts.map(a => `<tr><td>${esc(a.name || a.type)}</td><td class="num">${Math.round((a.moving_time || 0) / 60)}</td><td class="num">${a.average_heartrate ? Math.round(a.average_heartrate) : "–"}</td><td class="num">${a.calories ?? "–"}</td></tr>`).join("")}</table><div class="muted small mono">workouts: ${kcalActs} kcal</div>` : ""}
+  </div>`;
+
+  // Feel + notes
+  h += `<div class="card"><h2>Feel</h2><div class="row feel">${[1, 2, 3, 4, 5].map(n => `<button data-feel="${n}" class="${D.feel === n ? "on" : ""}">${n}</button>`).join("")}</div>
+    <textarea data-notes rows="3" placeholder="Notes – sleep, niggles, what the baby did to your plan" style="margin-top:8px">${esc(D.notes)}</textarea></div>`;
+  return h;
+}
+
+function viewWeek() {
+  const ws = weekStart(viewDate);
+  let h = `<div class="row between"><button data-wk="-7">‹ Prev week</button><button data-wk="7">Next week ›</button></div><div class="card daylist">`;
+  let km = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i), dIso = iso(d), p = dayPlan(d, S.settings.start, S.settings.eq), D = S.days[dIso] || {};
+    const runs = actsOn(dIso).filter(isRun); km += runs.reduce((s, a) => s + (a.distance || 0) / 1000, 0);
+    const items = [p.go ? p.go.title.split(" – ")[0] : null, ...p.cardio.map(c => c.title.split(" · ")[0])].filter(Boolean);
+    const dots = [p.go ? !!D.goDone : null, ...p.cardio.map((_, j) => !!(D.cardio || {})[j])].filter(x => x !== null);
+    h += `<div class="day ${dIso === iso(new Date()) ? "today" : ""}" data-goto="${dIso}"><div><div>${fmtDay(d)}</div><div class="muted small">${esc(items.join(" · "))}</div></div>
+      <div class="dots">${dots.map(x => `<i class="${x ? "on" : ""}"></i>`).join("")}</div></div>`;
+  }
+  h += `</div><div class="card"><div class="row between"><span>Run km this week (synced)</span><span class="mono">${km.toFixed(1)}</span></div></div>`;
+  return h;
+}
+
+function barChart(values, labels, color = "var(--acc)") {
+  const W = 320, H = 120, max = Math.max(1, ...values), bw = W / values.length;
+  return `<svg viewBox="0 -14 ${W} ${H + 30}" width="100%">${values.map((v, i) => {
+    const h = v / max * H; return `<rect x="${i * bw + 3}" y="${H - h}" width="${bw - 6}" height="${h}" rx="3" fill="${color}"/>
+    <text x="${i * bw + bw / 2}" y="${H + 12}" text-anchor="middle">${labels[i]}</text>${v ? `<text x="${i * bw + bw / 2}" y="${H - h - 3}" text-anchor="middle">${Math.round(v)}</text>` : ""}`;
+  }).join("")}</svg>`;
+}
+function lineChart(points) {
+  const W = 320, H = 100, v = points.map(p => p.v); if (v.length < 2) return `<div class="muted small">Not enough data yet.</div>`;
+  const mn = Math.min(...v), mx = Math.max(...v), sx = W / (v.length - 1), sy = mx === mn ? 1 : H / (mx - mn);
+  const d = v.map((y, i) => `${i ? "L" : "M"}${(i * sx).toFixed(1)},${(H - (y - mn) * sy).toFixed(1)}`).join("");
+  return `<svg viewBox="-4 -14 ${W + 8} ${H + 30}" width="100%"><path d="${d}" fill="none" stroke="var(--acc)" stroke-width="2"/>
+    <text x="0" y="${H + 14}">${points[0].d.slice(5)}</text><text x="${W}" y="${H + 14}" text-anchor="end">${points.at(-1).d.slice(5)}</text>
+    <text x="${W}" y="-1" text-anchor="end">${Math.round(mx)}</text><text x="${W}" y="${H}" text-anchor="end">${Math.round(mn)}</text></svg>`;
+}
+
+function viewData() {
+  const c = S.cache;
+  if (!c.fetchedAt) return `<div class="card">No data yet. Add your intervals.icu API key under Setup, then tap Sync.</div>`;
+  // weekly run km, last 8 weeks
+  const ws0 = weekStart(new Date()), weeks = [];
+  for (let i = 7; i >= 0; i--) weeks.push(addDays(ws0, -7 * i));
+  const km = weeks.map(w => c.activities.filter(a => { const d = new Date((a.start_date_local || "").slice(0, 10) + "T00:00:00"); return isRun(a) && d >= w && d < addDays(w, 7); })
+    .reduce((s, a) => s + (a.distance || 0) / 1000, 0));
+  // zone time this week (all activities)
+  const zt = [0, 0, 0, 0, 0];
+  c.activities.filter(a => new Date((a.start_date_local || "").slice(0, 10) + "T00:00:00") >= ws0)
+    .forEach(a => (a.icu_hr_zone_times || []).slice(0, 5).forEach((s, i) => zt[i] += s || 0));
+  const totalZ = zt.reduce((a, b) => a + b, 0);
+  const hrv = c.wellness.filter(w => w.hrv != null).sort((a, b) => a.id < b.id ? -1 : 1).slice(-28).map(w => ({ d: w.id, v: w.hrv }));
+  const rhr = c.wellness.filter(w => w.restingHR != null).sort((a, b) => a.id < b.id ? -1 : 1).slice(-28).map(w => ({ d: w.id, v: w.restingHR }));
+  const vo2 = c.wellness.filter(w => w.vo2max != null).sort((a, b) => a.id < b.id ? -1 : 1).at(-1);
+  return `
+    <div class="card"><h2>Run km per week</h2>${barChart(km, weeks.map(w => `${w.getDate()}/${w.getMonth() + 1}`))}</div>
+    <div class="card"><h2>HR zones this week</h2>${totalZ ? barChart(zt.map(s => s / 60), ["Z1", "Z2", "Z3", "Z4", "Z5"]) +
+      `<div class="muted small">${Math.round(zt[2] / totalZ * 100)}% of time in Z3 (grey zone). Keep it low.</div>` : `<div class="muted small">No zone data this week.</div>`}</div>
+    <div class="card"><h2>HRV · 28 days</h2>${lineChart(hrv)}</div>
+    <div class="card"><h2>Resting HR · 28 days</h2>${lineChart(rhr)}</div>
+    ${vo2 ? `<div class="card row between"><span>Latest VO2max (Garmin)</span><span class="mono">${vo2.vo2max}</span></div>` : ""}
+    <div class="muted small" style="padding:4px 4px 16px">Last sync ${new Date(c.fetchedAt).toLocaleString("en-GB")}</div>`;
+}
+
+function viewTests() {
+  let h = `<div class="card"><div class="muted small">Week 1 and week 15. Do strength tests fresh, at the start of a GO session. 5 km solo, no stroller.</div>
+    <table style="margin-top:8px"><tr><th></th><th class="num">Week 1</th><th class="num">Week 15</th><th class="num">Δ</th></tr>`;
+  for (const t of TESTS) {
+    const a = S.tests.w1[t.key] ?? "", b = S.tests.w15[t.key] ?? "";
+    let delta = "";
+    if (a !== "" && b !== "") {
+      if (t.key === "run5k") { const s = x => { const [m, ss] = String(x).split(":").map(Number); return m * 60 + (ss || 0); }; const d = s(b) - s(a); delta = (d <= 0 ? "−" : "+") + Math.floor(Math.abs(d) / 60) + ":" + String(Math.abs(d) % 60).padStart(2, "0"); }
+      else delta = (b - a > 0 ? "+" : "") + Math.round((b - a) * 10) / 10;
+    }
+    h += `<tr><td>${t.label}</td>${["w1", "w15"].map(w => `<td class="num"><input style="width:78px;text-align:right" type="${t.type}" ${t.type === "number" ? 'inputmode="decimal"' : ""} data-test="${w}:${t.key}" value="${esc(w === "w1" ? a : b)}"></td>`).join("")}<td class="num">${delta}</td></tr>`;
+  }
+  return h + `</table></div>`;
+}
+
+function viewSettings() {
+  const s = S.settings;
+  return `<div class="card">
+    <label class="field"><span>Week 1 starts (Monday)</span><input type="date" data-set="start" value="${esc(s.start)}"></label>
+    <label class="field"><span>Daily active kcal target</span><input type="number" data-set="kcalTarget" value="${esc(s.kcalTarget)}"></label></div>
+  <div class="card"><h2>Equipment</h2>
+    ${[["rings", "Gymnastic rings"], ["kb16", "2 × 16 kg kettlebells"], ["vest", "Weighted vest"]].map(([k, l]) =>
+      `<label class="check" style="margin:8px 0"><input type="checkbox" data-eq="${k}" ${s.eq[k] ? "checked" : ""}><span>${l}</span></label>`).join("")}
+    <div class="muted small">Sessions switch exercises automatically when you tick these.</div></div>
+  <div class="card"><h2>intervals.icu</h2>
+    <label class="field"><span>Athlete ID (0 = you)</span><input type="text" data-set="athleteId" value="${esc(s.athleteId)}"></label>
+    <label class="field"><span>API key (Settings → Developer Settings). Stored only on this phone.</span><input type="password" data-set="apiKey" value="${esc(s.apiKey)}" autocomplete="off"></label>
+    <label class="field"><span>Proxy URL (only if Sync says the browser blocked it)</span><input type="url" data-set="proxy" value="${esc(s.proxy)}" placeholder="https://your-worker.workers.dev"></label>
+    <button class="primary" data-action="sync">Test sync</button></div>
+  <div class="card"><h2>Backup</h2><div class="muted small">Your logs live in this browser only. Export now and then.</div>
+    <div class="row wrap" style="margin-top:8px"><button data-action="export">Export JSON</button><label class="row"><button data-action="import">Import JSON</button><input type="file" accept="application/json" id="imp" hidden></label></div></div>`;
+}
+
+// ---- Events -----------------------------------------------------------------
+function bind() {
+  const dIso = iso(viewDate), D = () => day(dIso);
+  document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { const n = +b.dataset.nav; viewDate = n === 0 ? new Date() : addDays(viewDate, n); render(); });
+  document.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { viewDate = addDays(viewDate, +b.dataset.wk); render(); });
+  document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { viewDate = new Date(b.dataset.goto + "T12:00:00"); tab = "today"; render(); });
+  document.querySelectorAll("[data-go]").forEach(i => i.onchange = () => { const d = D(); (d.go[i.dataset.go] ||= [])[+i.dataset.i] = i.value === "" ? "" : +i.value; save(); });
+  document.querySelectorAll("[data-test]").forEach(i => i.onchange = () => { const [w, k] = i.dataset.test.split(":"); S.tests[w][k] = i.type === "number" && i.value !== "" ? +i.value : i.value; save(); if (tab === "tests") render(); });
+  document.querySelectorAll("[data-godone]").forEach(i => i.onchange = () => { D().goDone = i.checked; save(); });
+  document.querySelectorAll("[data-cardio]").forEach(i => i.onchange = () => { D().cardio[i.dataset.cardio] = i.checked; save(); });
+  document.querySelectorAll("[data-small]").forEach(b => b.onclick = () => { const d = D(), k = b.dataset.small; d.small[k] = Math.max(0, (d.small[k] || 0) + +b.dataset.step); save(); render(); });
+  document.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => { D().feel = +b.dataset.feel; save(); render(); });
+  document.querySelectorAll("[data-notes]").forEach(t => t.onchange = () => { D().notes = t.value; save(); });
+  document.querySelectorAll("[data-kcal]").forEach(i => i.onchange = () => { D().kcal = i.value === "" ? null : +i.value; save(); render(); });
+  document.querySelectorAll("[data-set]").forEach(i => i.onchange = () => { const k = i.dataset.set; S.settings[k] = k === "kcalTarget" ? +i.value : i.value.trim(); save(); toast("Saved"); });
+  document.querySelectorAll("[data-eq]").forEach(i => i.onchange = () => { S.settings.eq[i.dataset.eq] = i.checked; save(); toast("Saved"); });
+  document.querySelectorAll("[data-action]").forEach(b => b.onclick = () => {
+    const a = b.dataset.action;
+    if (a === "sync") sync();
+    if (a === "export") { const blob = new Blob([JSON.stringify({ ...S, settings: { ...S.settings, apiKey: "" } }, null, 1)], { type: "application/json" });
+      const u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = `barsel-backup-${iso(new Date())}.json`; l.click(); URL.revokeObjectURL(u); }
+    if (a === "import") $("#imp").click();
+  });
+  const imp = $("#imp"); if (imp) imp.onchange = async () => {
+    try { const d = JSON.parse(await imp.files[0].text()); const key = S.settings.apiKey; S = { ...structuredClone(DEFAULTS), ...d }; S.settings.apiKey ||= key; save(); toast("Imported"); render(); }
+    catch { toast("Not a valid backup file"); }
+  };
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+$("#sync-btn").onclick = sync;
+render();

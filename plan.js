@@ -1,0 +1,182 @@
+// 15-week barsel plan. All programming lives here; app.js only renders it.
+// Zones (calibrated): Z1 <113, Z2 113–132, Z3 133–150 (avoid), Z4 151–169, Z5 >169. Max 193, LTHR ~167.
+
+const PLAN = {
+  weeks: 15,
+  zones: { z2: [113, 132], z4: [151, 169], z5: 170, recovery: 120, max: 193 },
+};
+
+// ---- Week parameters -------------------------------------------------------
+function weekParams(w) {
+  const base = { rounds: 3, mainRounds: 3, tempo: "3 s down", finisher: true, test: false, deload: false };
+  if (w === 1) return { ...base, phase: "Test + intro", rounds: 2, mainRounds: 2, test: true,
+    z2: 30, long: 50, wed: "5 × 2 min", sat: "5 km time trial", pull: 4, push: 20 };
+  if (w <= 4) return { ...base, phase: "Build", z2: 35, long: 55 + (w - 2) * 5,
+    wed: "6 × 2 min", sat: "4 × 4 min", pull: 5, push: 25 };
+  if (w === 5 || w === 10) return { ...base, phase: "Deload", rounds: 2, mainRounds: 2, finisher: false, deload: true,
+    z2: 30, long: w === 5 ? 50 : 60, wed: "4 × 2 min", sat: "3 × 4 min", pull: 4, push: 20 };
+  if (w <= 9) return { ...base, phase: "Load", mainRounds: 4, tempo: "4 s down, 1 s pause",
+    z2: 40, long: 70 + (w - 6) * 5, wed: "5 × 3 min", sat: "5 × 4 min", pull: 6, push: 30 };
+  if (w <= 14) return { ...base, phase: "Peak", mainRounds: 4, tempo: "4 s down, 1 s pause",
+    z2: 45, long: 80 + (w - 11) * 5, wed: "6 × 3 min", sat: "6 × 4 min", pull: 7, push: 30 };
+  return { ...base, phase: "Retest", rounds: 2, mainRounds: 2, finisher: false, test: true,
+    z2: 30, long: 60, wed: null, sat: "5 km time trial", pull: 4, push: 20 };
+}
+
+// ---- Equipment-aware exercise picker ---------------------------------------
+// eq = { rings: bool, kb16: bool (2×16 kg), vest: bool }
+function ex(eq) {
+  return {
+    squat: eq.kb16 ? "Double KB front squat 2×16 kg" : "Goblet squat 24 kg",
+    split: eq.kb16 ? "Bulgarian split squat, 2×16 kg suitcase" : "Bulgarian split squat, 24 kg goblet",
+    push: eq.rings ? "Ring push-up (rings low, feet elevated)" : "Decline KB push-up (feet on chair, hands on KBs)",
+    dip: eq.rings ? "Ring dip" : "Pseudo-planche push-up",
+    row: eq.rings ? "Ring row (feet elevated)" : "KB bent-over row 24 kg",
+    press: eq.kb16 ? "Double KB press 2×16 kg" : "KB press 24 kg (single arm)",
+    pull: eq.vest ? "Pull-up (vest from week 6)" : "Pull-up",
+  };
+}
+
+const CLUSTER = "max / 30 s / ½ / 15 s / ¼ / 90 s";
+
+// ---- GO sessions (30 min, during cot nap) ----------------------------------
+function goSession(type, w, eq) {
+  const p = weekParams(w), e = ex(eq);
+  const R = p.rounds, M = p.mainRounds;
+  const warm = { name: "Warm-up · 3 min", items: [{ ex: "Speed rope 90 s, then 10 slow reps of the first exercise", rx: "", log: "none" }] };
+  const S = {
+    lowerA: {
+      title: "Lower A – squat", blocks: [warm,
+        { name: `A · cluster superset × ${M}`, items: [
+          { ex: e.squat, rx: `${CLUSTER} · ${p.tempo}`, log: "rounds", n: M, key: "squat" },
+          { ex: "Ab wheel rollout", rx: "6–10, between squat rounds", log: "none" }] },
+        { name: `B · superset × ${R}`, items: [
+          { ex: e.split, rx: "max − 2 reps / leg", log: "sets", n: R, key: "split" },
+          { ex: "Banded deadlift (35 + 45 kg anchored to 24 kg KB)", rx: "15–20", log: "sets", n: R, key: "banddl" }] },
+        p.finisher && { name: "Finisher · 5 min", items: [{ ex: "KB swing 24 kg EMOM", rx: w >= 11 ? "20 / min" : "15 / min", log: "none" }] },
+      ].filter(Boolean)
+    },
+    lowerB: {
+      title: "Lower B – hinge + single leg", blocks: [warm,
+        { name: `A · cluster superset × ${M}`, items: [
+          { ex: "Banded deadlift (35 + 45 kg on 24 kg KB)", rx: `${CLUSTER} · pause at lockout`, log: "rounds", n: M, key: "banddl_cl" },
+          { ex: "Hollow body hold", rx: "30 s", log: "none" }] },
+        { name: `B · superset × ${R}`, items: [
+          { ex: "KB single-leg RDL 24 kg", rx: "8–10 / leg, 3 s down", log: "sets", n: R, key: "slrdl" },
+          { ex: w >= 6 ? "Pistol squat (to box if needed)" : "Cossack squat 10 kg", rx: "max − 2 / side", log: "sets", n: R, key: "pistol" }] },
+        p.finisher && { name: "Finisher · 4 min", items: [
+          { ex: "Sissy squat", rx: "2 × max", log: "none" },
+          { ex: "Single-leg calf raise on step", rx: "2 × 20 / leg", log: "none" }] },
+      ].filter(Boolean)
+    },
+    upperA: {
+      title: "Upper A – push", blocks: [warm,
+        { name: `A · cluster superset × ${M}`, items: [
+          { ex: e.push, rx: `${CLUSTER} · opens ~40`, log: "rounds", n: M, key: "pushup" },
+          { ex: "Band row 45 kg", rx: "15", log: "none" }] },
+        { name: `B · superset × ${R}`, items: [
+          { ex: e.press, rx: "6–8 / arm", log: "sets", n: R, key: "press" },
+          { ex: "Band face pull 15 kg", rx: "20", log: "none" }] },
+        p.finisher && { name: "C · 2 rounds", items: [
+          { ex: "Lateral raise 2×5 kg – mechanical drop", rx: "20 strict + 10 cheat + 10 partials", log: "none" },
+          { ex: e.dip, rx: "max − 2", log: "sets", n: 2, key: "dip" }] },
+      ].filter(Boolean)
+    },
+    upperB: {
+      title: "Upper B – pull", blocks: [warm,
+        { name: `A · cluster superset × ${M}`, items: [
+          { ex: e.pull, rx: `${CLUSTER} · opens ~10`, log: "rounds", n: M, key: "pullup" },
+          { ex: "Push-up", rx: "15, between rounds", log: "none" }] },
+        { name: `B · superset × ${R}`, items: [
+          { ex: e.row, rx: "10–12 / arm (rings: max − 2)", log: "sets", n: R, key: "row" },
+          { ex: "Band pull-down 35 kg", rx: "15–20", log: "none" }] },
+        p.finisher && { name: "C · 2 rounds", items: [
+          { ex: "Band curl 15 kg + 5 kg hammer curl", rx: "20 + max", log: "none" },
+          { ex: w >= 6 ? "Dragon flag (negatives ok)" : "Hanging knee raise", rx: "5–8", log: "none" }] },
+      ].filter(Boolean)
+    },
+  };
+  const s = S[type];
+  if (p.test) {
+    const t = { lowerA: ["goblet", "Goblet squat 24 kg – max reps, test"],
+      upperA: ["pushups", "Push-ups – max reps, test (do first, fresh)"],
+      upperB: ["pullups", "Strict pull-ups – max reps, test (do first, fresh)"] }[type];
+    if (t) s.blocks.splice(1, 0, { name: "Test", items: [{ ex: t[1], rx: "one all-out set", log: "test", key: t[0] }] });
+  }
+  return s;
+}
+
+// ---- Cardio ---------------------------------------------------------------
+function cardio(kind, w) {
+  const p = weekParams(w), z = PLAN.zones;
+  const gate = `Easy jog or walk until HR ≤ ${z.recovery} before the next rep. Free-run mode, no structured workout.`;
+  switch (kind) {
+    case "z2": return { title: `Z2 stroller run · ${p.z2} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}. Expect 6:30–7:00/km or slower with the stroller – judge by HR, never by pace. Save it as a non-"Run" activity so Garmin VO2max isn't dragged down.` };
+    case "walk": return { title: "Walk · 45–90 min", rx: `Stroller or carrier, Z1–Z2 (<${z.z2[1]}). Carrier = walking only, no running or bouncing. Most of the daily kcal comes from this.` };
+    case "wedIntervals": return p.wed
+      ? { title: `VO2max intervals, stroller · ${p.wed}`, rx: `10 min Z2 warm-up on the flat Brabrand Sø path → ${p.wed} at HR > ${z.z5}. ${gate} 5–10 min cool-down. Save as a non-"Run" activity.` }
+      : { title: "Easy Z2 · 30 min", rx: "Retest week – keep legs fresh for Saturday." };
+    case "satIntervals": return p.sat.includes("trial")
+      ? { title: `Solo ${p.sat}`, rx: "No stroller. 10 min easy + 3 strides → all-out 5 km, last 400 m flat out (checks max HR). Log time on the Tests tab. Save as Run – this one feeds Garmin VO2max." }
+      : { title: `VO2max intervals, solo · ${p.sat}`, rx: `No stroller, wife at home. 10–15 min Z2 → ${p.sat} at HR > ${z.z5} (aim to reach it by minute 2). ${gate} Save as Run – this is the run Garmin should estimate VO2max from.` };
+    case "long": return { title: `Long Z2 run · ${p.long} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}, stroller or solo. Counts for the km competition. If HR drifts above ${z.z2[1]}, walk 1 min.` };
+  }
+}
+
+// ---- Small sessions (baby awake) ------------------------------------------
+function smallSessions(dayType, w) {
+  const p = weekParams(w);
+  const upper = dayType === "upperA" || dayType === "upperB";
+  const lower = dayType === "lowerA" || dayType === "lowerB";
+  const sets = upper ? 3 : 5;
+  return [
+    { key: "pullReps", title: `Pull-ups · ${sets} × ${p.pull}`, rx: "Spread through the day, never to failure.", target: sets * p.pull, step: p.pull },
+    { key: "pushReps", title: `Push-ups · ${sets} × ${p.push}`, rx: w >= 11 ? "Feet elevated." : "Clean reps, stop 5–10 short of max.", target: sets * p.push, step: p.push },
+    lower
+      ? { key: "legSets", title: "Mobility instead of legs", rx: "Couch stretch, 90/90 hips, deep squat hold – 5 min. Legs got their work in GO.", target: 1, step: 1 }
+      : { key: "legSets", title: "Legs with the baby · 3 rounds", rx: "Split squat holding him 10/leg (slow), hip thrust with him on your hips 15. No jumping while holding him.", target: 3, step: 1 },
+    { key: "coreSets", title: "Evening core · 5 min", rx: "Hollow hold, side plank, dead bug – 2 rounds.", target: 1, step: 1 },
+  ];
+}
+
+// ---- Weekly template --------------------------------------------------------
+// JS getDay(): 0 Sun … 6 Sat
+const WEEK_TEMPLATE = {
+  1: { go: "lowerA", cardio: ["z2", "walk"] },
+  2: { go: "upperA", cardio: ["walk"] },
+  3: { go: null,     cardio: ["wedIntervals", "walk"] },
+  4: { go: "lowerB", cardio: ["z2", "walk"] },
+  5: { go: "upperB", cardio: ["walk"] },
+  6: { go: null,     cardio: ["satIntervals", "walk"] },
+  0: { go: null,     cardio: ["long"] },
+};
+
+function dayPlan(date, startDate, eq) {
+  const ms = 86400000;
+  const d0 = new Date(startDate + "T00:00:00");
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diff = Math.round((d - d0) / ms); // round, not floor: DST days are 23/25 h
+  const preStart = diff < 0;
+  const week = preStart ? 1 : Math.min(PLAN.weeks, Math.floor(diff / 7) + 1);
+  const done = diff >= PLAN.weeks * 7;
+  const t = WEEK_TEMPLATE[d.getDay()];
+  const p = weekParams(week);
+  return {
+    week, preStart, done, phase: p.phase, deload: p.deload, test: p.test,
+    goType: t.go,
+    go: t.go ? goSession(t.go, week, eq) : null,
+    cardio: t.cardio.map(c => cardio(c, week)),
+    small: smallSessions(t.go, week),
+  };
+}
+
+const TESTS = [
+  { key: "run5k", label: "5 km time (mm:ss)", type: "text" },
+  { key: "pushups", label: "Push-ups max", type: "number" },
+  { key: "pullups", label: "Pull-ups max", type: "number" },
+  { key: "goblet", label: "Goblet squat 24 kg max", type: "number" },
+  { key: "waist", label: "Waist (cm)", type: "number" },
+  { key: "weight", label: "Weight (kg)", type: "number" },
+  { key: "vo2", label: "Garmin VO2max", type: "number" },
+  { key: "maxhr", label: "Max HR seen", type: "number" },
+];
