@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Changed
+- Barsel: running volume now ramps from the real 2026 baseline (~8 km/week) – Z2 20→45 min and long run 35→90 min over the block, no intervals in test week, deloads in weeks 5 and 10
 ### Added
 - Barsel: daily export of the last 12 months of intervals.icu data (activities, HR, load, HRV, sleep, VO2max, fitness/fatigue) to the private repo as intervals.json, for training reviews
 - Both: install manifests (proper app icon and full-screen app on Android), and the browser is asked to keep stored data persistent

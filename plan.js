@@ -8,19 +8,23 @@ const PLAN = {
 
 // ---- Week parameters -------------------------------------------------------
 function weekParams(w) {
+  // Running volume ramps from the real 2026 baseline (~8 km/week, median 5.7) instead of jumping straight to full volume:
+  // roughly +10–15 % per week, deloads in weeks 5 and 10. Interval sessions start in week 2.
   const base = { rounds: 3, mainRounds: 3, tempo: "3 s down", finisher: true, test: false, deload: false };
-  if (w === 1) return { ...base, phase: "Test + intro", rounds: 2, mainRounds: 2, test: true,
-    z2: 30, long: 50, wed: "5 × 2 min", sat: "5 km time trial", pull: 4, push: 20 };
-  if (w <= 4) return { ...base, phase: "Build", z2: 35, long: 55 + (w - 2) * 5,
-    wed: "6 × 2 min", sat: "4 × 4 min", pull: 5, push: 25 };
-  if (w === 5 || w === 10) return { ...base, phase: "Deload", rounds: 2, mainRounds: 2, finisher: false, deload: true,
-    z2: 30, long: w === 5 ? 50 : 60, wed: "4 × 2 min", sat: "3 × 4 min", pull: 4, push: 20 };
-  if (w <= 9) return { ...base, phase: "Load", mainRounds: 4, tempo: "4 s down, 1 s pause",
-    z2: 40, long: 70 + (w - 6) * 5, wed: "5 × 3 min", sat: "5 × 4 min", pull: 6, push: 30 };
-  if (w <= 14) return { ...base, phase: "Peak", mainRounds: 4, tempo: "4 s down, 1 s pause",
-    z2: 45, long: 80 + (w - 11) * 5, wed: "6 × 3 min", sat: "6 × 4 min", pull: 7, push: 30 };
-  return { ...base, phase: "Retest", rounds: 2, mainRounds: 2, finisher: false, test: true,
-    z2: 30, long: 60, wed: null, sat: "5 km time trial", pull: 4, push: 20 };
+  const Z2 = { 1: 20, 2: 25, 3: 25, 4: 30, 5: 25, 6: 30, 7: 35, 8: 35, 9: 40, 10: 30, 11: 40, 12: 45, 13: 45, 14: 45, 15: 30 };
+  const LONG = { 1: 35, 2: 40, 3: 45, 4: 50, 5: 40, 6: 55, 7: 60, 8: 65, 9: 70, 10: 55, 11: 75, 12: 80, 13: 85, 14: 90, 15: 60 };
+  const run = { z2: Z2[w] ?? 30, long: LONG[w] ?? 60 };
+  if (w === 1) return { ...base, ...run, phase: "Test + intro", rounds: 2, mainRounds: 2, test: true,
+    wed: null, sat: "5 km time trial", pull: 4, push: 20 };
+  if (w <= 4) return { ...base, ...run, phase: "Build", wed: w === 2 ? "5 × 2 min" : "6 × 2 min", sat: "4 × 4 min", pull: 5, push: 25 };
+  if (w === 5 || w === 10) return { ...base, ...run, phase: "Deload", rounds: 2, mainRounds: 2, finisher: false, deload: true,
+    wed: "4 × 2 min", sat: "3 × 4 min", pull: 4, push: 20 };
+  if (w <= 9) return { ...base, ...run, phase: "Load", mainRounds: 4, tempo: "4 s down, 1 s pause",
+    wed: "5 × 3 min", sat: "5 × 4 min", pull: 6, push: 30 };
+  if (w <= 14) return { ...base, ...run, phase: "Peak", mainRounds: 4, tempo: "4 s down, 1 s pause",
+    wed: "6 × 3 min", sat: "6 × 4 min", pull: 7, push: 30 };
+  return { ...base, ...run, phase: "Retest", rounds: 2, mainRounds: 2, finisher: false, test: true,
+    wed: null, sat: "5 km time trial", pull: 4, push: 20 };
 }
 
 // ---- Equipment-aware exercise picker ---------------------------------------
@@ -144,7 +148,7 @@ function cardio(kind, w) {
     case "walk": return { title: "Walk · 45–90 min", rx: `Stroller or carrier, Z1–Z2 (<${z.z2[1]}). Carrier = walking only, no running or bouncing. Most of the daily kcal comes from this.` };
     case "wedIntervals": return p.wed
       ? { title: `VO2max intervals, stroller · ${p.wed}`, rx: `10 min Z2 warm-up on the flat Brabrand Sø path → ${p.wed} at HR > ${z.z5}. ${gate} 5–10 min cool-down. Save as a non-"Run" activity.` }
-      : { title: "Easy Z2 · 30 min", rx: "Retest week – keep legs fresh for Saturday." };
+      : { title: `Easy Z2 · ${p.z2} min`, rx: `${w === 1 ? "Test week" : "Retest week"} – no intervals, keep the legs fresh for Saturday's 5 km. HR ${z.z2[0]}–${z.z2[1]}.` };
     case "satIntervals": return p.sat.includes("trial")
       ? { title: `Solo ${p.sat}`, rx: "No stroller. 10 min easy + 3 strides → all-out 5 km, last 400 m flat out (checks max HR). Log time on the Tests tab. Save as Run – this one feeds Garmin VO2max." }
       : { title: `VO2max intervals, solo · ${p.sat}`, rx: `No stroller, wife at home. 10–15 min Z2 → ${p.sat} at HR > ${z.z5} (aim to reach it by minute 2). ${gate} Save as Run – this is the run Garmin should estimate VO2max from.` };
