@@ -198,7 +198,7 @@ function dayPlan(date, startDate, eq) {
     week, preStart, done, phase: p.phase, deload: p.deload, test: p.test,
     goType: t.go,
     go: t.go ? goSession(t.go, week, eq) : null,
-    cardio: t.cardio.map(c => cardio(c, week)),
+    cardio: t.cardio.map(c => ({ ...cardio(c, week), kind: c === "walk" ? "walk" : "run" })),
     small: smallSessions(t.go, week),
   };
 }

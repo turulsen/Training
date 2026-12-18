@@ -193,6 +193,32 @@ function soreByGroup(dIso) {
   return out;
 }
 
+// ---- Minimum day + streak -----------------------------------------------------------------
+// A day counts when: GO session done, OR any run, OR 2 small-session sets + a walk of 20+ min.
+// Synced Garmin walks/runs count automatically. One missed day per 7 is forgiven.
+function dayStatus(dIso) {
+  const D = S.days[dIso] || {}, p = dayPlan(new Date(dIso + "T12:00:00"), S.settings.start, S.settings.eq), acts = actsOn(dIso);
+  let sets = 0;
+  for (const sm of p.small) sets += Math.floor((D.small?.[sm.key] || 0) / sm.step);
+  for (const [k, v] of Object.entries(D.small || {})) if (k.startsWith("catch_")) sets += v || 0;
+  sets += (D.bonus || []).filter(b => b.g !== "cardio" && b.g !== "mobility").reduce((a, b) => a + (b.sets || 1), 0);
+  const ticked = kind => p.cardio.some((c, i) => c.kind === kind && D.cardio?.[i]);
+  const ranSynced = acts.some(a => /run/i.test(a.type || "")), walkedSynced = acts.some(a => /walk|hike/i.test(a.type || "") && (a.moving_time || 0) >= 1200);
+  const go = !!D.goDone;
+  const run = ticked("run") || ranSynced, walk = ticked("walk") || walkedSynced;
+  return { go, run, walk, sets, met: go || run || (sets >= 2 && walk) };
+}
+function streak() {
+  let n = 0, lastMiss = -99, d = new Date();
+  if (!dayStatus(iso(d)).met) d = addDays(d, -1);
+  for (let i = 0; i < 400; i++, d = addDays(d, -1)) {
+    if (dayStatus(iso(d)).met) { n++; continue; }
+    if (n === 0 || i - lastMiss < 7) break;
+    lastMiss = i;
+  }
+  return n;
+}
+
 function actsOn(dIso) { return S.cache.activities.filter(a => (a.start_date_local || "").slice(0, 10) === dIso); }
 function weekStart(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const wd = (x.getDay() + 6) % 7; return addDays(x, -wd); }
 function isRun(a) { return /run/i.test(a.type || ""); }
@@ -201,7 +227,8 @@ function isRun(a) { return /run/i.test(a.type || ""); }
 function render() {
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   const p = dayPlan(viewDate, S.settings.start, S.settings.eq);
-  $("#hdr-week").textContent = p.preStart ? `Starts ${S.settings.start} · preview week 1` : p.done ? "Block finished" : `Week ${p.week} / 15 · ${p.phase}`;
+  const stk = streak();
+  $("#hdr-week").textContent = (p.preStart ? `Starts ${S.settings.start} · preview week 1` : p.done ? "Block finished" : `Week ${p.week} / 15 · ${p.phase}`) + (stk ? ` · 🔥 ${stk}` : "");
   $("#hdr-title").textContent = { today: fmtDay(viewDate), week: "This week", data: "Data", tests: "Tests", settings: "Setup" }[tab];
   $("#view").innerHTML = { today: viewToday, week: viewWeek, data: viewData, tests: viewTests, settings: viewSettings }[tab](p);
   bind();
@@ -212,6 +239,12 @@ function viewToday(p) {
   const acts = actsOn(dIso), kcalActs = acts.reduce((s, a) => s + (a.calories || 0), 0);
   const kcal = D.kcal ?? null, target = S.settings.kcalTarget;
   let h = `<div class="row between"><button data-nav="-1">‹ Prev</button>${dIso !== iso(new Date()) ? '<button data-nav="0">Today</button>' : ""}<button data-nav="1">Next ›</button></div>`;
+  const ds = dayStatus(dIso), mark = b => b ? "✓" : "○";
+  h += `<div class="card ${ds.met ? "go" : ""}"><div class="row between"><h2>Minimum day</h2><span class="pill ${ds.met ? "ok" : ""}">${ds.met ? "MET" : "not yet"}</span></div>
+    <div class="muted small">On a bad day, this is enough – it keeps the streak and the habit.</div>
+    <div class="small mono" style="margin-top:6px">${mark(ds.sets >= 2)} 2 small-session sets (${Math.min(ds.sets, 2)}/2) + ${mark(ds.walk)} walk 20+ min</div>
+    <div class="small mono">or ${mark(ds.run)} any run · or ${mark(ds.go)} GO session</div>
+    <div class="muted small">Synced Garmin walks and runs count automatically. One missed day per week doesn't break the streak.</div></div>`;
   if (p.deload) h += `<div class="card notice">Deload week. Fewer rounds, no finishers, shorter intervals. Let the fatigue go.</div>`;
 
   // Readiness
@@ -413,7 +446,7 @@ function bind() {
   document.querySelectorAll("[data-item]").forEach(i => i.onchange = () => { const d = D(); d.items ||= {}; d.items[i.dataset.item] = i.checked; if (!i.checked) d.goDone = false; save(); render(); });
   document.querySelectorAll("[data-test]").forEach(i => i.onchange = () => { const [w, k] = i.dataset.test.split(":"); S.tests[w][k] = i.type === "number" && i.value !== "" ? +i.value : i.value; save(); if (tab === "tests") render(); });
   document.querySelectorAll("[data-godone]").forEach(i => i.onchange = () => { D().goDone = i.checked; save(); render(); });
-  document.querySelectorAll("[data-cardio]").forEach(i => i.onchange = () => { D().cardio[i.dataset.cardio] = i.checked; save(); });
+  document.querySelectorAll("[data-cardio]").forEach(i => i.onchange = () => { D().cardio[i.dataset.cardio] = i.checked; save(); render(); });
   document.querySelectorAll("[data-small]").forEach(b => b.onclick = () => { const d = D(), k = b.dataset.small; d.small[k] = Math.max(0, (d.small[k] || 0) + +b.dataset.step); save(); render(); });
   document.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => { D().feel = +b.dataset.feel; save(); render(); });
   document.querySelectorAll("[data-notes]").forEach(t => t.oninput = t.onchange = () => { D().notes = t.value; save(); });

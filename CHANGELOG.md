@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Added
+- Barsel: “Minimum day” card (2 small-session sets + 20 min walk, or any run, or GO) and a streak with one forgiven day per week; synced Garmin walks and runs count automatically
 ### Changed
 - Barsel: running volume now ramps from the real 2026 baseline (~8 km/week) – Z2 20→45 min and long run 35→90 min over the block, no intervals in test week, deloads in weeks 5 and 10
 ### Added

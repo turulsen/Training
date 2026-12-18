@@ -48,6 +48,10 @@ async function page() {
   ok(await pg.inputValue("[data-set=apiKey]") === "test-key", "barsel: API key survives reload");
   await pg.click("[data-tab=today]"); await pg.fill("#bx-q", "kb swing");
   ok(await pg.locator("[data-bxpick]").count() > 0, "barsel: exercise search finds kb swing");
+  ok((await pg.textContent("main")).includes("not yet"), "barsel: minimum day not met with one set");
+  await pg.click("[data-small=pullReps][data-step='5']");
+  await pg.locator("[data-cardio]").last().check();
+  ok((await pg.textContent("main")).includes("MET") && (await pg.textContent("#hdr-week")).includes("🔥 1"), "barsel: 2 sets + walk = minimum day met, streak 1");
   await pg.click("[data-tab=settings]");
   ok(/Barsel v\d+\.\d+\.\d+/.test(await pg.textContent("main")), "barsel: version shown in Setup");
   for (const t of ["week", "data", "tests"]) await pg.click(`[data-tab=${t}]`);
