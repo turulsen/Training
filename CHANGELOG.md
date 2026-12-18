@@ -5,6 +5,8 @@ Add new entries under **[Unreleased]**; `npm run release` moves them to the new 
 
 ## [Unreleased]
 ### Added
+- Both: install manifests (proper app icon and full-screen app on Android), and the browser is asked to keep stored data persistent
+- Barsel: automatic backup of every logged day to intervals.icu (calendar notes) and automatic restore on a new or wiped phone
 - Barsel: auto-sync from intervals.icu on open and when returning to the app (if data is older than 30 min)
 
 ### Changed

@@ -217,4 +217,5 @@ function bind() {
   const imp = $("#imp"); if (imp) imp.onchange = async () => { try { S = { ...structuredClone(DEFAULTS), ...JSON.parse(await imp.files[0].text()) }; save(); render(); toast("Importeret"); } catch { toast("Ikke en gyldig backup"); } };
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+try { navigator.storage?.persist?.(); } catch {}
 render();

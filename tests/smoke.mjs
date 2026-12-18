@@ -85,6 +85,32 @@ async function page() {
   await ctx.close();
 }
 
+// ---- Barsel: automatic backup + restore via intervals.icu notes (mocked) ----
+{
+  const notes = new Map();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route("https://intervals.icu/**", async r => {
+    const u = r.request().url(), m = r.request().method();
+    if (u.includes("/events/bulk") && m === "POST") { for (const e of JSON.parse(r.request().postData())) notes.set(e.external_id, e); return r.fulfill({ contentType: "application/json", body: "[]" }); }
+    if (u.includes("/events")) return r.fulfill({ contentType: "application/json", body: JSON.stringify([...notes.values()]) });
+    return r.fulfill({ contentType: "application/json", body: "[]" });
+  });
+  const pg = await ctx.newPage(); const errors = []; pg.on("pageerror", e => errors.push(e.message));
+  await pg.addInitScript(clock + "if(!sessionStorage.getItem('wiped')) localStorage.setItem('barsel:apikey','k');");
+  await pg.goto(`${base}/index.html`); await pg.waitForTimeout(300);
+  await pg.click("[data-small=pullReps][data-step='5']"); await pg.fill("[data-notes]", "backup me");
+  await pg.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))");
+  await pg.waitForTimeout(400);
+  ok(notes.has("barsel-log-2027-01-11"), "barsel: day backed up to intervals.icu automatically");
+  ok((notes.get("barsel-log-2027-01-11")?.description || "").includes("Notes: backup me"), "barsel: backup note is readable in the calendar");
+  // wipe the phone, paste the key again → logs come back without any button
+  await pg.evaluate("localStorage.clear(); localStorage.setItem('barsel:apikey','k'); sessionStorage.setItem('wiped','1')");
+  await pg.reload(); await pg.waitForTimeout(800);
+  ok(await pg.inputValue("[data-notes]") === "backup me", "barsel: logs restored automatically on a wiped phone");
+  ok(errors.length === 0, `barsel: no JS errors in backup test ${errors.join(" | ")}`);
+  await ctx.close();
+}
+
 // ---- Move (hers) ----
 {
   const pg = await page();
