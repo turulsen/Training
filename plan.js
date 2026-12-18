@@ -37,7 +37,29 @@ function ex(eq) {
   };
 }
 
-const CLUSTER = "max / 30 s / ½ / 15 s / ¼ / 90 s";
+const GROUPS = { push: "Push", pull: "Pull", legs: "Legs", hinge: "Hinge", core: "Core" };
+function muscleGroup(name) {
+  if (/deadlift|RDL|swing/i.test(name)) return "hinge";
+  if (/pull-up|row|pull-down|face pull|curl/i.test(name)) return "pull";
+  if (/squat|split|pistol|cossack|calf/i.test(name)) return "legs";
+  if (/push-up|press|dip|lateral|planche/i.test(name)) return "push";
+  if (/ab wheel|hollow|dragon|knee raise/i.test(name)) return "core";
+  return null;
+}
+
+// Catch-up items for groups that fell behind in the last 7 days. Small, never to failure.
+function catchUp(group, w) {
+  const p = weekParams(w);
+  return {
+    pull: { key: "catch_pull", mg: ["pull"], title: `Catch-up pull · 2 × ${p.pull}`, rx: "Pull-ups or band rows – you skipped pull work this week.", target: 2 * p.pull, step: p.pull },
+    push: { key: "catch_push", mg: ["push"], title: `Catch-up push · 2 × ${p.push}`, rx: "Push-ups – you skipped push work this week.", target: 2 * p.push, step: p.push },
+    legs: { key: "catch_legs", mg: ["legs"], title: "Catch-up legs · 2 rounds", rx: "Goblet squat 24 kg × 15 (slow) + split squat with the baby 10/leg.", target: 2, step: 1 },
+    hinge: { key: "catch_hinge", mg: ["hinge"], title: "Catch-up hinge · 2 rounds", rx: "KB swing 24 kg × 20 + banded deadlift × 15. Baby on the floor, not on you.", target: 2, step: 1 },
+    core: { key: "catch_core", mg: ["core"], title: "Catch-up core · 2 rounds", rx: "Ab wheel × 8 + hollow hold 30 s.", target: 2, step: 1 },
+  }[group];
+}
+
+const CLUSTER ="max / 30 s / ½ / 15 s / ¼ / 90 s";
 
 // ---- GO sessions (30 min, during cot nap) ----------------------------------
 function goSession(type, w, eq) {
@@ -103,6 +125,16 @@ function goSession(type, w, eq) {
       upperB: ["pullups", "Strict pull-ups – max reps, test (do first, fresh)"] }[type];
     if (t) s.blocks.splice(1, 0, { name: "Test", items: [{ ex: t[1], rx: "one all-out set", log: "test", key: t[0] }] });
   }
+  // Tag every item with a muscle group, a planned set count and a stable id (for skip tracking)
+  s.blocks.forEach((b, bi) => {
+    const m = b.name.match(/× (\d+)/) || b.name.match(/(\d+) rounds/);
+    const blockSets = m ? +m[1] : 1;
+    b.items.forEach((it, ii) => {
+      it.id = `${type}:${bi}:${ii}`;
+      it.mg = bi === 0 && /warm-up/i.test(b.name) ? null : muscleGroup(it.ex);
+      it.sets = it.log === "test" ? 1 : (it.n || blockSets);
+    });
+  });
   return s;
 }
 
@@ -130,12 +162,12 @@ function smallSessions(dayType, w) {
   const lower = dayType === "lowerA" || dayType === "lowerB";
   const sets = upper ? 3 : 5;
   return [
-    { key: "pullReps", title: `Pull-ups · ${sets} × ${p.pull}`, rx: "Spread through the day, never to failure.", target: sets * p.pull, step: p.pull },
-    { key: "pushReps", title: `Push-ups · ${sets} × ${p.push}`, rx: w >= 11 ? "Feet elevated." : "Clean reps, stop 5–10 short of max.", target: sets * p.push, step: p.push },
+    { key: "pullReps", mg: ["pull"], title: `Pull-ups · ${sets} × ${p.pull}`, rx: "Straight sets, not clusters. Spread through the day, never to failure. Each + is one set.", target: sets * p.pull, step: p.pull },
+    { key: "pushReps", mg: ["push"], title: `Push-ups · ${sets} × ${p.push}`, rx: (w >= 11 ? "Feet elevated. " : "") + "Straight sets, stop 5–10 short of max. Each + is one set.", target: sets * p.push, step: p.push },
     lower
-      ? { key: "legSets", title: "Mobility instead of legs", rx: "Couch stretch, 90/90 hips, deep squat hold – 5 min. Legs got their work in GO.", target: 1, step: 1 }
-      : { key: "legSets", title: "Legs with the baby · 3 rounds", rx: "Split squat holding him 10/leg (slow), hip thrust with him on your hips 15. No jumping while holding him.", target: 3, step: 1 },
-    { key: "coreSets", title: "Evening core · 5 min", rx: "Hollow hold, side plank, dead bug – 2 rounds.", target: 1, step: 1 },
+      ? { key: "legSets", mg: [], title: "Mobility instead of legs", rx: "Couch stretch, 90/90 hips, deep squat hold – 5 min. Legs got their work in GO.", target: 1, step: 1 }
+      : { key: "legSets", mg: ["legs", "hinge"], title: "Legs with the baby · 3 rounds", rx: "Split squat holding him 10/leg (slow), hip thrust with him on your hips 15. No jumping while holding him.", target: 3, step: 1 },
+    { key: "coreSets", mg: ["core"], title: "Evening core · 5 min", rx: "Hollow hold, side plank, dead bug – 2 rounds.", target: 1, step: 1 },
   ];
 }
 

@@ -74,6 +74,42 @@ function readiness(dIso) {
   if (today.sleepSecs != null && today.sleepSecs < 5.5 * 3600) { level = level === "bad" ? "bad" : "warn"; why.push(`sleep ${(today.sleepSecs / 3600).toFixed(1)} h`); }
   return { level, why, today, hrvAvg, rhrAvg };
 }
+// Skip tracking: an exercise counts as done if ticked, if numbers were entered, or if the whole session was ticked done.
+function itemDone(D, it) {
+  if (!D) return false;
+  if (D.goDone || D.items?.[it.id]) return true;
+  return (it.log === "rounds" || it.log === "sets") && (D.go?.[it.key] || []).some(x => x !== "" && x != null);
+}
+// Planned vs done sets per muscle group over the 7 days before endIso (endIso itself excluded).
+function balance(endIso) {
+  const out = Object.fromEntries(Object.keys(GROUPS).map(g => [g, { planned: 0, done: 0 }]));
+  const end = new Date(endIso + "T12:00:00");
+  for (let i = 1; i <= 7; i++) {
+    const d = addDays(end, -i), dIso = iso(d);
+    if (dIso < S.settings.start) continue;
+    const p = dayPlan(d, S.settings.start, S.settings.eq), D = S.days[dIso];
+    for (const b of p.go?.blocks || []) for (const it of b.items) {
+      if (!it.mg) continue;
+      out[it.mg].planned += it.sets;
+      if (itemDone(D, it)) out[it.mg].done += it.sets;
+    }
+    for (const s of p.small) {
+      const planned = s.target / s.step, done = Math.min(planned, Math.floor((D?.small?.[s.key] || 0) / s.step));
+      for (const g of s.mg) { out[g].planned += planned; out[g].done += done; }
+    }
+    for (const [k, v] of Object.entries(D?.small || {})) if (k.startsWith("catch_")) {
+      const g = k.slice(6), c = catchUp(g, p.week); if (c) out[g].done += Math.floor(v / c.step);
+    }
+  }
+  return out;
+}
+function behindGroups(dIso, p) {
+  if (p.preStart) return [];
+  const b = balance(dIso), trainedToday = new Set((p.go?.blocks || []).flatMap(bl => bl.items.map(i => i.mg)));
+  return Object.entries(b).filter(([g, v]) => v.planned >= 4 && v.done / v.planned < 0.7 && !trainedToday.has(g))
+    .sort((a, c) => a[1].done / a[1].planned - c[1].done / c[1].planned).slice(0, 2).map(([g]) => g);
+}
+
 function actsOn(dIso) { return S.cache.activities.filter(a => (a.start_date_local || "").slice(0, 10) === dIso); }
 function weekStart(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const wd = (x.getDay() + 6) % 7; return addDays(x, -wd); }
 function isRun(a) { return /run/i.test(a.type || ""); }
@@ -109,7 +145,7 @@ function viewToday(p) {
     for (const b of p.go.blocks) {
       h += `<h3>${esc(b.name)}</h3>`;
       for (const it of b.items) {
-        h += `<div class="ex"><div class="name">${esc(it.ex)}</div>${it.rx ? `<div class="rx">${esc(it.rx)}</div>` : ""}`;
+        h += `<div class="ex"><label class="check"><input type="checkbox" data-item="${it.id}" ${itemDone(D, it) ? "checked" : ""}><div><div class="name">${esc(it.ex)}</div>${it.rx ? `<div class="rx">${esc(it.rx)}</div>` : ""}</div></label>`;
         if (it.log === "rounds" || it.log === "sets") {
           const vals = D.go[it.key] || [], last = lastFor(it.key, dIso);
           if (last) h += `<div class="prev">last ${last.date.slice(5)}: ${last.v.filter(x => x !== "").join(" / ")}</div>`;
@@ -132,10 +168,12 @@ function viewToday(p) {
   });
 
   // Small sessions
+  const behind = behindGroups(dIso, p);
   h += `<div class="card"><h2>Small sessions · baby awake</h2>`;
-  for (const s of p.small) {
+  if (behind.length) h += `<div class="muted small">Behind over the last 7 days: ${behind.map(g => GROUPS[g]).join(", ")}. Catch-up added below – only the gap, not the full missed volume.</div>`;
+  for (const s of [...p.small, ...behind.map(g => catchUp(g, p.week))]) {
     const v = D.small[s.key] || 0, pct = Math.min(100, Math.round(v / s.target * 100));
-    h += `<div class="ex"><div class="row between"><div><div class="name">${esc(s.title)}</div><div class="rx">${esc(s.rx)}</div></div>
+    h += `<div class="ex"><div class="row between"><div><div class="name">${esc(s.title)}${s.key.startsWith("catch_") ? ' <span class="pill warn">catch-up</span>' : ""}</div><div class="rx">${esc(s.rx)}</div></div>
       <div class="row"><button class="big" data-small="${s.key}" data-step="-${s.step}">−</button><span class="mono" style="min-width:56px;text-align:center">${v}/${s.target}</span><button class="big" data-small="${s.key}" data-step="${s.step}">+</button></div></div>
       <div class="bar"><i style="width:${pct}%"></i></div></div>`;
   }
@@ -169,7 +207,14 @@ function viewWeek() {
       <div class="dots">${dots.map(x => `<i class="${x ? "on" : ""}"></i>`).join("")}</div></div>`;
   }
   h += `</div><div class="card"><div class="row between"><span>Run km this week (synced)</span><span class="mono">${km.toFixed(1)}</span></div></div>`;
-  return h;
+  const bal = balance(iso(addDays(new Date(), 1)));
+  h += `<div class="card"><h2>Muscle balance · last 7 days</h2><div class="muted small">Sets done vs planned. Under 70% triggers catch-up sets on the next day that doesn't already train that group.</div>`;
+  for (const [g, v] of Object.entries(bal)) {
+    const pct = v.planned ? Math.round(v.done / v.planned * 100) : 0;
+    h += `<div class="ex"><div class="row between"><span>${GROUPS[g]}</span><span class="mono small">${Math.round(v.done)}/${Math.round(v.planned)} · ${v.planned ? pct + "%" : "–"}</span></div>
+      <div class="bar"><i style="width:${Math.min(100, pct)}%;background:${pct < 70 ? "var(--warn)" : "var(--acc)"}"></i></div></div>`;
+  }
+  return h + `</div>`;
 }
 
 function barChart(values, labels, color = "var(--acc)") {
@@ -253,9 +298,10 @@ function bind() {
   document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { const n = +b.dataset.nav; viewDate = n === 0 ? new Date() : addDays(viewDate, n); render(); });
   document.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { viewDate = addDays(viewDate, +b.dataset.wk); render(); });
   document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { viewDate = new Date(b.dataset.goto + "T12:00:00"); tab = "today"; render(); });
-  document.querySelectorAll("[data-go]").forEach(i => i.onchange = () => { const d = D(); (d.go[i.dataset.go] ||= [])[+i.dataset.i] = i.value === "" ? "" : +i.value; save(); });
+  document.querySelectorAll("[data-go]").forEach(i => i.onchange = () => { const d = D(); (d.go[i.dataset.go] ||= [])[+i.dataset.i] = i.value === "" ? "" : +i.value; save(); render(); });
+  document.querySelectorAll("[data-item]").forEach(i => i.onchange = () => { const d = D(); d.items ||= {}; d.items[i.dataset.item] = i.checked; if (!i.checked) d.goDone = false; save(); render(); });
   document.querySelectorAll("[data-test]").forEach(i => i.onchange = () => { const [w, k] = i.dataset.test.split(":"); S.tests[w][k] = i.type === "number" && i.value !== "" ? +i.value : i.value; save(); if (tab === "tests") render(); });
-  document.querySelectorAll("[data-godone]").forEach(i => i.onchange = () => { D().goDone = i.checked; save(); });
+  document.querySelectorAll("[data-godone]").forEach(i => i.onchange = () => { D().goDone = i.checked; save(); render(); });
   document.querySelectorAll("[data-cardio]").forEach(i => i.onchange = () => { D().cardio[i.dataset.cardio] = i.checked; save(); });
   document.querySelectorAll("[data-small]").forEach(b => b.onclick = () => { const d = D(), k = b.dataset.small; d.small[k] = Math.max(0, (d.small[k] || 0) + +b.dataset.step); save(); render(); });
   document.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => { D().feel = +b.dataset.feel; save(); render(); });
