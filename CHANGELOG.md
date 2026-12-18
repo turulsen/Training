@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Changed
+- Move: lighter brown background (her feedback)
 
 ## [1.0.0] – 2026-12-18
 ### Added
