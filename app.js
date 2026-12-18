@@ -3,7 +3,7 @@ const KEY = "barsel:v1";
 const DEFAULTS = {
   settings: { start: "2027-01-04", athleteId: "0", apiKey: "", proxy: "", kcalTarget: 1000,
     eq: { rings: false, kb16: false, vest: false } },
-  days: {}, tests: { w1: {}, w15: {} }, cache: { wellness: [], activities: [], fetchedAt: null },
+  days: {}, customEx: [], tests: { w1: {}, w15: {} }, cache: { wellness: [], activities: [], fetchedAt: null },
 };
 let S = load();
 let tab = "today";
@@ -80,34 +80,56 @@ function itemDone(D, it) {
   if (D.goDone || D.items?.[it.id]) return true;
   return (it.log === "rounds" || it.log === "sets") && (D.go?.[it.key] || []).some(x => x !== "" && x != null);
 }
-// Planned vs done sets per muscle group over the 7 days before endIso (endIso itself excluded).
+// Planned vs done sets per muscle group – GO, small sessions, catch-ups and bonus – with a per-exercise breakdown.
+// Covers the 7 days before endIso (endIso itself excluded).
 function balance(endIso) {
-  const out = Object.fromEntries(Object.keys(GROUPS).map(g => [g, { planned: 0, done: 0 }]));
+  const out = Object.fromEntries(Object.keys(GROUPS).map(g => [g, { planned: 0, done: 0, bonus: 0, ex: {} }]));
+  const add = (g, name, planned, done, bonus = 0) => {
+    const o = out[g]; if (!o) return;
+    o.planned += planned; o.done += done; o.bonus += bonus;
+    const e = o.ex[name] ||= { planned: 0, done: 0, bonus: 0 };
+    e.planned += planned; e.done += done; e.bonus += bonus;
+  };
   const end = new Date(endIso + "T12:00:00");
   for (let i = 1; i <= 7; i++) {
     const d = addDays(end, -i), dIso = iso(d);
     if (dIso < S.settings.start) continue;
     const p = dayPlan(d, S.settings.start, S.settings.eq), D = S.days[dIso];
     for (const b of p.go?.blocks || []) for (const it of b.items) {
-      if (!it.mg) continue;
-      out[it.mg].planned += it.sets;
-      if (itemDone(D, it)) out[it.mg].done += it.sets;
+      if (it.mg) add(it.mg, it.ex.split(" (")[0], it.sets, itemDone(D, it) ? it.sets : 0);
     }
-    for (const s of p.small) {
-      const planned = s.target / s.step, done = Math.min(planned, Math.floor((D?.small?.[s.key] || 0) / s.step));
-      for (const g of s.mg) { out[g].planned += planned; out[g].done += done; }
+    for (const sm of p.small) {
+      const planned = sm.target / sm.step, done = Math.min(planned, Math.floor((D?.small?.[sm.key] || 0) / sm.step));
+      for (const g of sm.mg) add(g, sm.title.split(" · ")[0] + " (small)", planned, done);
     }
-    for (const [k, v] of Object.entries(D?.small || {})) if (k.startsWith("catch_")) {
-      const g = k.slice(6), c = catchUp(g, p.week); if (c) out[g].done += Math.floor(v / c.step);
-    }
+    for (const [k, v] of Object.entries(D?.small || {})) if (k.startsWith("catch_") && v) add(k.slice(6), "Catch-up sets", 0, v);
+    for (const bx of D?.bonus || []) if (GROUPS[bx.g]) add(bx.g, bx.n, 0, 0, bx.sets || 1);
   }
+  for (const o of Object.values(out)) o.total = o.done + o.bonus;
   return out;
 }
+const ratio = v => v.planned ? v.total / v.planned : 1;
+// Groups under 70% that today's GO doesn't already train, each with the exercise skipped most.
 function behindGroups(dIso, p) {
   if (p.preStart) return [];
-  const b = balance(dIso), trainedToday = new Set((p.go?.blocks || []).flatMap(bl => bl.items.map(i => i.mg)));
-  return Object.entries(b).filter(([g, v]) => v.planned >= 4 && v.done / v.planned < 0.7 && !trainedToday.has(g))
-    .sort((a, c) => a[1].done / a[1].planned - c[1].done / c[1].planned).slice(0, 2).map(([g]) => g);
+  const b = balance(dIso), trainedToday = new Set((p.go?.blocks || []).flatMap(bl => bl.items.map(i => i.mg))), sore = soreByGroup(dIso);
+  return Object.entries(b).filter(([g, v]) => v.planned >= 4 && ratio(v) < 0.7 && !trainedToday.has(g) && (sore[g] || 0) < 2)
+    .sort((x, y) => ratio(x[1]) - ratio(y[1])).slice(0, 2)
+    .map(([g, v]) => {
+      const worst = Object.entries(v.ex).filter(([, e]) => e.planned).sort((x, y) => (y[1].planned - y[1].done - y[1].bonus) - (x[1].planned - x[1].done - x[1].bonus))[0];
+      return { g, focus: worst ? worst[0].replace(" (small)", "") : null };
+    });
+}
+
+// Soreness: 0 none, 1 mild, 2 sore, 3 very sore. Each region maps to a muscle group.
+const SORE = [["chest", "Chest", "push"], ["shoulders", "Shoulders", "push"], ["triceps", "Triceps", "push"], ["back", "Back / lats", "pull"],
+  ["biceps", "Biceps", "pull"], ["quads", "Quads", "legs"], ["calves", "Calves", "legs"], ["glutes", "Glutes / hams", "hinge"],
+  ["lowback", "Low back", "hinge"], ["abs", "Abs", "core"]];
+const SORE_LABEL = ["none", "mild", "sore", "very"];
+function soreByGroup(dIso) {
+  const sore = S.days[dIso]?.sore || {}, out = {};
+  for (const [k, , g] of SORE) out[g] = Math.max(out[g] || 0, sore[k] || 0);
+  return out;
 }
 
 function actsOn(dIso) { return S.cache.activities.filter(a => (a.start_date_local || "").slice(0, 10) === dIso); }
@@ -139,9 +161,20 @@ function viewToday(p) {
       <div class="muted small mono">HRV ${r.today.hrv ?? "–"} · RHR ${r.today.restingHR ?? "–"} · sleep ${r.today.sleepSecs ? (r.today.sleepSecs / 3600).toFixed(1) + " h" : "–"}</div></div>`;
   } else h += `<div class="card muted small">No wellness data for this day yet – tap Sync after your watch has synced.</div>`;
 
+  // Soreness
+  const sore = D.sore || {}, anySore = Object.values(sore).some(v => v > 0);
+  h += `<details class="card" ${anySore ? "open" : ""}><summary class="row between"><h2 style="margin:0">Soreness</h2><span class="pill ${anySore ? "warn" : ""}">${anySore ? SORE.filter(([k]) => sore[k]).map(([k, l]) => `${l} ${sore[k]}`).join(" · ") : "tap to mark"}</span></summary>
+    <div class="muted small" style="margin:6px 0">From earlier workouts. 2 = sore: the plan trims those exercises. 3 = very sore: they're swapped for light movement. Sore groups get no catch-up sets.</div>
+    ${SORE.map(([k, l]) => `<div class="row between sore-row"><span>${l}</span><div class="row seg">${[0, 1, 2, 3].map(n => `<button data-sore="${k}" data-v="${n}" class="${(sore[k] || 0) === n ? "on s" + n : ""}">${SORE_LABEL[n]}</button>`).join("")}</div></div>`).join("")}
+  </details>`;
+
   // GO
   if (p.go) {
     h += `<div class="card go"><div class="row between"><h2>GO · ${esc(p.go.title)}</h2><span class="pill">30 min · cot nap</span></div>`;
+    const sg = soreByGroup(dIso), hit = [...new Set(p.go.blocks.flatMap(b => b.items.map(i => i.mg)).filter(g => g && sg[g] >= 2))];
+    if (hit.length) h += `<div class="notice small" style="margin:8px 0">${hit.map(g => sg[g] >= 3
+      ? `<b>${GROUPS[g]} very sore:</b> swap those exercises for 2 easy sets of the same movement (about 40% effort) plus 5 min mobility. Recovery isn't done yet.`
+      : `<b>${GROUPS[g]} sore:</b> drop the last round of those exercises and stop 2–3 reps short of max.`).join("<br>")}</div>`;
     for (const b of p.go.blocks) {
       h += `<h3>${esc(b.name)}</h3>`;
       for (const it of b.items) {
@@ -170,8 +203,8 @@ function viewToday(p) {
   // Small sessions
   const behind = behindGroups(dIso, p);
   h += `<div class="card"><h2>Small sessions · baby awake</h2>`;
-  if (behind.length) h += `<div class="muted small">Behind over the last 7 days: ${behind.map(g => GROUPS[g]).join(", ")}. Catch-up added below – only the gap, not the full missed volume.</div>`;
-  for (const s of [...p.small, ...behind.map(g => catchUp(g, p.week))]) {
+  if (behind.length) h += `<div class="muted small">Behind over the last 7 days: ${behind.map(b => GROUPS[b.g]).join(", ")}. Catch-up added below – only the gap, not the full missed volume.</div>`;
+  for (const s of [...p.small, ...behind.map(b => catchUp(b.g, p.week, b.focus))]) {
     const v = D.small[s.key] || 0, pct = Math.min(100, Math.round(v / s.target * 100));
     h += `<div class="ex"><div class="row between"><div><div class="name">${esc(s.title)}${s.key.startsWith("catch_") ? ' <span class="pill warn">catch-up</span>' : ""}</div><div class="rx">${esc(s.rx)}</div></div>
       <div class="row"><button class="big" data-small="${s.key}" data-step="-${s.step}">−</button><span class="mono" style="min-width:56px;text-align:center">${v}/${s.target}</span><button class="big" data-small="${s.key}" data-step="${s.step}">+</button></div></div>
@@ -191,6 +224,16 @@ function viewToday(p) {
   // Feel + notes
   h += `<div class="card"><h2>Feel</h2><div class="row feel">${[1, 2, 3, 4, 5].map(n => `<button data-feel="${n}" class="${D.feel === n ? "on" : ""}">${n}</button>`).join("")}</div>
     <textarea data-notes rows="3" placeholder="Notes – sleep, niggles, what the baby did to your plan" style="margin-top:8px">${esc(D.notes)}</textarea></div>`;
+
+  // Bonus
+  const bonus = D.bonus || [];
+  h += `<div class="card"><h2>Bonus training</h2><div class="muted small">Anything extra, outside the plan. Strength sets count in muscle balance; cardio and mobility are logged only.</div>
+    <input type="search" id="bx-q" placeholder="Search ${EXERCISES.length} exercises – name, muscle, equipment" autocomplete="off" style="margin-top:8px">
+    <div id="bx-res"></div><div id="bx-form"></div>
+    ${bonus.length ? `<table style="margin-top:10px">${bonus.map((b, i) => `<tr><td>${esc(b.n)} <span class="pill">${b.g}</span></td>
+      <td class="num">${b.sets || 1} × ${b.reps ?? "–"}${b.g === "cardio" || b.g === "mobility" ? " min" : ""}${b.kg != null ? ` @ ${b.kg} kg` : ""}</td>
+      <td class="num"><button class="ghost" data-bxdel="${i}" aria-label="Remove">×</button></td></tr>`).join("")}</table>` : ""}
+  </div>`;
   return h;
 }
 
@@ -208,11 +251,13 @@ function viewWeek() {
   }
   h += `</div><div class="card"><div class="row between"><span>Run km this week (synced)</span><span class="mono">${km.toFixed(1)}</span></div></div>`;
   const bal = balance(iso(addDays(new Date(), 1)));
-  h += `<div class="card"><h2>Muscle balance · last 7 days</h2><div class="muted small">Sets done vs planned. Under 70% triggers catch-up sets on the next day that doesn't already train that group.</div>`;
+  h += `<div class="card"><h2>Muscle balance · last 7 days</h2><div class="muted small">Sets done vs planned – GO, small sessions, catch-ups and bonus. Under 70% adds catch-up sets, focused on the exercise you skipped most. Tap a group for the breakdown.</div>`;
   for (const [g, v] of Object.entries(bal)) {
-    const pct = v.planned ? Math.round(v.done / v.planned * 100) : 0;
-    h += `<div class="ex"><div class="row between"><span>${GROUPS[g]}</span><span class="mono small">${Math.round(v.done)}/${Math.round(v.planned)} · ${v.planned ? pct + "%" : "–"}</span></div>
-      <div class="bar"><i style="width:${Math.min(100, pct)}%;background:${pct < 70 ? "var(--warn)" : "var(--acc)"}"></i></div></div>`;
+    const pct = v.planned ? Math.round(v.total / v.planned * 100) : 0;
+    h += `<details class="ex"><summary><div class="row between"><span>${GROUPS[g]}</span><span class="mono small">${Math.round(v.done)}${v.bonus ? ` + ${v.bonus} bonus` : ""} / ${Math.round(v.planned)} · ${v.planned ? pct + "%" : "–"}</span></div>
+      <div class="bar"><i style="width:${Math.min(100, pct)}%;background:${pct < 70 ? "var(--warn)" : "var(--acc)"}"></i></div></summary>
+      <table style="margin-top:6px">${Object.entries(v.ex).sort((a, b) => (b[1].planned - b[1].done) - (a[1].planned - a[1].done)).map(([n, e]) =>
+        `<tr><td>${esc(n)}</td><td class="num">${e.planned ? `${Math.round(e.done)}/${Math.round(e.planned)}` : `+${e.bonus || e.done}`}</td></tr>`).join("")}</table></details>`;
   }
   return h + `</div>`;
 }
@@ -316,6 +361,33 @@ function bind() {
       const u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = `barsel-backup-${iso(new Date())}.json`; l.click(); URL.revokeObjectURL(u); }
     if (a === "import") $("#imp").click();
   });
+  document.querySelectorAll("[data-sore]").forEach(b => b.onclick = () => { const d = D(); d.sore ||= {}; d.sore[b.dataset.sore] = +b.dataset.v; save(); render(); });
+  document.querySelectorAll("[data-bxdel]").forEach(b => b.onclick = () => { D().bonus.splice(+b.dataset.bxdel, 1); save(); render(); });
+  const q = $("#bx-q");
+  if (q) {
+    let results = [];
+    const showForm = x => {
+      const unit = x.g === "cardio" || x.g === "mobility" ? "min" : "reps";
+      $("#bx-res").innerHTML = ""; q.value = "";
+      $("#bx-form").innerHTML = `<div class="ex"><div class="name">${esc(x.n)} <span class="pill">${x.g}</span></div>
+        <div class="inputs"><input id="bx-sets" type="number" inputmode="numeric" placeholder="sets" value="1"><input id="bx-reps" type="number" inputmode="numeric" placeholder="${unit}"><input id="bx-kg" type="number" inputmode="decimal" placeholder="kg"><button class="primary" id="bx-add">Add</button></div></div>`;
+      $("#bx-add").onclick = () => {
+        const num = id => { const v = $(id).value; return v === "" ? null : +v; };
+        (D().bonus ||= []).push({ n: x.n, g: x.g, sets: num("#bx-sets") || 1, reps: num("#bx-reps"), kg: num("#bx-kg") });
+        if (x.custom && !S.customEx.some(c => c.n === x.n)) S.customEx.push({ n: x.n, g: x.g, e: "other", a: "custom" });
+        save(); toast("Added"); render();
+      };
+    };
+    q.oninput = () => {
+      results = searchExercises(q.value, S.customEx || []);
+      const custom = q.value.trim().length >= 3;
+      $("#bx-res").innerHTML = results.map((x, i) => `<button class="result" data-bxpick="${i}"><span>${esc(x.n)}</span><span class="muted small">${x.g} · ${EQUIP_NAMES[x.e] || x.e}</span></button>`).join("")
+        + (custom ? `<div class="result row"><span class="small">Add “${esc(q.value.trim())}” as custom:</span><select id="bx-cg">${[...Object.keys(GROUPS), "cardio", "mobility"].map(g => `<option>${g}</option>`).join("")}</select><button data-bxcustom>Use</button></div>` : "");
+      document.querySelectorAll("[data-bxpick]").forEach(b => b.onclick = () => showForm(results[+b.dataset.bxpick]));
+      const c = document.querySelector("[data-bxcustom]");
+      if (c) c.onclick = () => showForm({ n: q.value.trim(), g: $("#bx-cg").value, custom: true });
+    };
+  }
   const imp = $("#imp"); if (imp) imp.onchange = async () => {
     try { const d = JSON.parse(await imp.files[0].text()); const key = S.settings.apiKey; S = { ...structuredClone(DEFAULTS), ...d }; S.settings.apiKey ||= key; save(); toast("Imported"); render(); }
     catch { toast("Not a valid backup file"); }

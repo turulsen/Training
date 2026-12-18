@@ -47,16 +47,13 @@ function muscleGroup(name) {
   return null;
 }
 
-// Catch-up items for groups that fell behind in the last 7 days. Small, never to failure.
-function catchUp(group, w) {
-  const p = weekParams(w);
-  return {
-    pull: { key: "catch_pull", mg: ["pull"], title: `Catch-up pull · 2 × ${p.pull}`, rx: "Pull-ups or band rows – you skipped pull work this week.", target: 2 * p.pull, step: p.pull },
-    push: { key: "catch_push", mg: ["push"], title: `Catch-up push · 2 × ${p.push}`, rx: "Push-ups – you skipped push work this week.", target: 2 * p.push, step: p.push },
-    legs: { key: "catch_legs", mg: ["legs"], title: "Catch-up legs · 2 rounds", rx: "Goblet squat 24 kg × 15 (slow) + split squat with the baby 10/leg.", target: 2, step: 1 },
-    hinge: { key: "catch_hinge", mg: ["hinge"], title: "Catch-up hinge · 2 rounds", rx: "KB swing 24 kg × 20 + banded deadlift × 15. Baby on the floor, not on you.", target: 2, step: 1 },
-    core: { key: "catch_core", mg: ["core"], title: "Catch-up core · 2 rounds", rx: "Ab wheel × 8 + hollow hold 30 s.", target: 2, step: 1 },
-  }[group];
+// Catch-up item for a group that fell behind in the last 7 days. Focused on the most-skipped exercise. Never to failure.
+const CATCH_DEFAULT = { pull: "Pull-ups", push: "Push-ups", legs: "Goblet squat 24 kg (slow)", hinge: "KB swing 24 kg × 20", core: "Ab wheel × 8 + hollow hold 30 s" };
+function catchUp(group, w, focus) {
+  if (!GROUPS[group]) return null;
+  const what = focus || CATCH_DEFAULT[group];
+  return { key: "catch_" + group, mg: [group], title: `Catch-up ${GROUPS[group].toLowerCase()} · 2 sets`,
+    rx: `Focus: ${what}. About 70% of your max, stop well short of failure.${group === "hinge" ? " Baby on the floor, not on you." : ""}`, target: 2, step: 1 };
 }
 
 const CLUSTER ="max / 30 s / ½ / 15 s / ¼ / 90 s";

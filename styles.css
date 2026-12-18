@@ -65,3 +65,16 @@ svg text { fill: var(--mute); font: 10px var(--mono); }
 label.field { display: block; margin: 10px 0; }
 label.field span { display: block; font-size: 13px; color: var(--mute); margin-bottom: 4px; }
 .notice { border-left: 3px solid var(--warn); padding-left: 10px; }
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+.sore-row { padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.seg button { padding: 6px 8px; font-size: 12px; border-radius: 8px; min-width: 44px; }
+.seg button.on.s0 { background: #2a2f35; color: var(--text); }
+.seg button.on.s1 { background: #2f3a28; color: #b5d18a; border-color: #44543a; }
+.seg button.on.s2 { background: #3d3020; color: var(--warn); border-color: #5a4628; }
+.seg button.on.s3 { background: #3d2420; color: var(--bad); border-color: #5a3028; }
+.result { display: flex; justify-content: space-between; gap: 8px; width: 100%; margin-top: 6px; text-align: left; align-items: center; }
+.result select { background: #0c0e10; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+input[type=search] { background: #0c0e10; border: 1px solid var(--line); border-radius: 8px; padding: 10px; width: 100%; }
+.notice b { color: var(--warn); font-weight: 600; }
+#bx-form .inputs input { width: 62px; }
