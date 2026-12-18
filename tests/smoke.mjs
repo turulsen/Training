@@ -1,0 +1,69 @@
+// Smoke tests for both apps: loads, core interactions, no JS errors, data survives reload.
+// Run: npm test  (set CHROME_PATH to use a local Chrome instead of Playwright's Chromium)
+import { chromium } from "playwright";
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+
+const root = new URL("..", import.meta.url).pathname;
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" };
+const server = http.createServer(async (req, res) => {
+  try {
+    let p = normalize(decodeURIComponent(req.url.split("?")[0])); if (p.endsWith("/")) p += "index.html";
+    res.writeHead(200, { "Content-Type": types[extname(p)] || "application/octet-stream" }); res.end(await readFile(join(root, p)));
+  } catch { res.writeHead(404); res.end(); }
+}).listen(0);
+const base = `http://127.0.0.1:${server.address().port}`;
+const FIXED = "2027-01-11T10:00:00";
+const clock = `const _t=new Date('${FIXED}').getTime(),_D=Date;window.Date=class extends _D{constructor(...a){a.length?super(...a):super(_t)}static now(){return _t}};`;
+
+let failed = 0;
+const ok = (cond, msg) => { console.log(`${cond ? "✓" : "✗"} ${msg}`); if (!cond) failed++; };
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox"] });
+async function page() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const pg = await ctx.newPage(); pg.errors = [];
+  pg.on("pageerror", e => pg.errors.push(e.message));
+  await pg.addInitScript(clock);
+  return pg;
+}
+
+// ---- Barsel (his) ----
+{
+  const pg = await page();
+  await pg.goto(`${base}/index.html`);
+  ok((await pg.textContent("#hdr-week")).includes("Week 2"), "barsel: week number from start date");
+  ok(await pg.isVisible("text=GO · Lower A"), "barsel: Monday shows Lower A");
+  await pg.fill("[data-go=squat][data-i='0']", "18"); await pg.press("[data-go=squat][data-i='0']", "Tab");
+  await pg.click("[data-small=pullReps][data-step='5']");
+  await pg.click("[data-tab=settings]"); await pg.fill("[data-set=apiKey]", "test-key"); await pg.click("[data-tab=today]");
+  await pg.reload();
+  ok(await pg.inputValue("[data-go=squat][data-i='0']") === "18", "barsel: logged reps survive reload");
+  await pg.click("[data-tab=settings]");
+  ok(await pg.inputValue("[data-set=apiKey]") === "test-key", "barsel: API key survives reload");
+  await pg.click("[data-tab=today]"); await pg.fill("#bx-q", "kb swing");
+  ok(await pg.locator("[data-bxpick]").count() > 0, "barsel: exercise search finds kb swing");
+  for (const t of ["week", "data", "tests"]) await pg.click(`[data-tab=${t}]`);
+  ok(pg.errors.length === 0, `barsel: no JS errors ${pg.errors.join(" | ")}`);
+}
+
+// ---- Move (hers) ----
+{
+  const pg = await page();
+  await pg.goto(`${base}/her/index.html`);
+  ok((await pg.textContent("#hdr-title")).startsWith("Hej"), "move: Danish greeting");
+  await pg.click("[data-act=snack]");
+  await pg.click("[data-run='just right']");
+  await pg.click("[data-swap=squat]");
+  ok(await pg.locator("a.how").count() > 0, "move: how-to links present");
+  await pg.reload();
+  ok((await pg.textContent("#streak")).includes("1"), "move: streak counts today after reload");
+  ok(await pg.isVisible("text=Løbetur 1 af 30"), "move: run marked done and kept after reload");
+  for (const t of ["progress", "settings"]) await pg.click(`[data-tab=${t}]`);
+  ok(pg.errors.length === 0, `move: no JS errors ${pg.errors.join(" | ")}`);
+}
+
+await browser.close(); server.close();
+console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,31 @@
+name: Bug
+description: Something is broken or wrong
+labels: [bug]
+body:
+  - type: dropdown
+    id: app
+    attributes: { label: App, options: [Barsel (his), Move (hers), Both] }
+    validations: { required: true }
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - P1 – data lost or can't log / app won't load
+        - P2 – wrong numbers, plan or sync
+        - P3 – looks off, text, small annoyance
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: What did you do?, placeholder: "1. Opened Today\n2. Tapped Sync\n3. …" }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What should have happened? }
+  - type: textarea
+    id: actual
+    attributes: { label: What happened instead?, description: Screenshot welcome }
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes: { label: Device and how it was opened, placeholder: "iPhone 15, Home Screen app" }

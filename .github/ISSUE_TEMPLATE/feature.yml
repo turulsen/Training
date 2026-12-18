@@ -1,0 +1,18 @@
+name: Feature
+description: An idea or a change to the plan or the app
+labels: [feature]
+body:
+  - type: dropdown
+    id: app
+    attributes: { label: App, options: [Barsel (his), Move (hers), Both] }
+    validations: { required: true }
+  - type: textarea
+    id: problem
+    attributes: { label: What should it help with?, description: The need, not the solution }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: Idea for how }
+  - type: dropdown
+    id: priority
+    attributes: { label: How much does it matter?, options: [Now – blocks training, Next – would use it weekly, Later – nice to have] }
