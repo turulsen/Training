@@ -54,7 +54,9 @@ git push origin main --follow-tags
 ```
 The script refuses to run with uncommitted changes or an empty [Unreleased] section. It bumps `version.js`, moves [Unreleased] into the new version with today's date, adds `?v=x.y.z` to every script and stylesheet URL (so phones load the new files instead of cached ones), runs `npm test`, commits `Release vX.Y.Z` and tags it.
 
-Pushing the tag triggers `.github/workflows/release.yml`: it runs the tests again and publishes a GitHub Release with that version's changelog section as notes.
+No local git (phone, web, or a session that can't push tags)? Create the release on GitHub instead – Releases → Draft a new release → new tag `vX.Y.Z` on `main` – after bumping `version.js` and the CHANGELOG in a normal commit.
+
+Pushing the tag, or publishing a release on GitHub, triggers `.github/workflows/release.yml`: it runs the tests again and publishes a GitHub Release with that version's changelog section as notes.
 
 **Rolling back:** check out the previous tag's files onto a `fix/` branch (`git checkout vX.Y.Z -- .`), release it as a patch. Never move or delete published tags.
 

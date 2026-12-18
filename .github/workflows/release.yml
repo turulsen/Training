@@ -1,7 +1,9 @@
 name: Release
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*"]          # local flow: npm run release + git push --follow-tags
+  release:
+    types: [published]    # API/web flow: release created on GitHub, tag made by GitHub
 permissions:
   contents: write
 jobs:
@@ -19,5 +21,11 @@ jobs:
           V="${GITHUB_REF_NAME#v}"
           awk -v v="$V" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
           cat notes.md
-      - run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
+      - name: Create or update the GitHub release
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md
+          fi
         env: { GH_TOKEN: "${{ github.token }}" }
