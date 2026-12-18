@@ -10,13 +10,32 @@ let tab = "today";
 let viewDate = new Date();
 
 function load() {
+  const st = _load();
+  try { st.settings.apiKey = localStorage.getItem("barsel:apikey") || st.settings.apiKey || ""; } catch {}
+  return st;
+}
+function _load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (!s) return structuredClone(DEFAULTS);
     return { ...structuredClone(DEFAULTS), ...s, settings: { ...DEFAULTS.settings, ...s.settings, eq: { ...DEFAULTS.settings.eq, ...(s.settings || {}).eq } } };
   } catch { return structuredClone(DEFAULTS); }
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast("Could not save – storage full?"); } }
+// The API key lives in its own slot so a full cache can never wipe it.
+const KEY_SLOT = "barsel:apikey";
+function save() {
+  try { localStorage.setItem(KEY_SLOT, S.settings.apiKey || ""); } catch {}
+  const { apiKey, ...settings } = S.settings;
+  try { localStorage.setItem(KEY, JSON.stringify({ ...S, settings })); }
+  catch {
+    // Too big: drop the synced cache (it can be re-synced) and keep the logs.
+    try { localStorage.setItem(KEY, JSON.stringify({ ...S, settings, cache: { wellness: [], activities: [], fetchedAt: null } })); toast("Storage full – synced data trimmed, your logs are safe"); }
+    catch { toast("Could not save – storage full"); }
+  }
+}
+const ACT_FIELDS = ["id", "name", "type", "start_date_local", "distance", "moving_time", "calories", "average_heartrate", "max_heartrate", "icu_hr_zone_times"];
+const WELL_FIELDS = ["id", "hrv", "restingHR", "sleepSecs", "sleepScore", "vo2max", "steps", "weight"];
+const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] != null).map(k => [k, o[k]]));
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -49,9 +68,9 @@ async function sync() {
     const newest = iso(new Date()), oldest = iso(addDays(new Date(), -70));
     const [wellness, activities] = await Promise.all([
       api(`/wellness?oldest=${oldest}&newest=${newest}`),
-      api(`/activities?oldest=${oldest}&newest=${newest}`),
+      api(`/activities?oldest=${oldest}&newest=${newest}&fields=${ACT_FIELDS.join(",")}`),
     ]);
-    S.cache = { wellness, activities, fetchedAt: new Date().toISOString() };
+    S.cache = { wellness: wellness.map(w => pick(w, WELL_FIELDS)), activities: activities.map(a => pick(a, ACT_FIELDS)), fetchedAt: new Date().toISOString() };
     save(); toast(`Synced ${activities.length} activities`); render();
   } catch (e) {
     const cors = e instanceof TypeError;
@@ -352,7 +371,7 @@ function bind() {
   document.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => { D().feel = +b.dataset.feel; save(); render(); });
   document.querySelectorAll("[data-notes]").forEach(t => t.onchange = () => { D().notes = t.value; save(); });
   document.querySelectorAll("[data-kcal]").forEach(i => i.onchange = () => { D().kcal = i.value === "" ? null : +i.value; save(); render(); });
-  document.querySelectorAll("[data-set]").forEach(i => i.onchange = () => { const k = i.dataset.set; S.settings[k] = k === "kcalTarget" ? +i.value : i.value.trim(); save(); toast("Saved"); });
+  document.querySelectorAll("[data-set]").forEach(i => { const store = () => { const k = i.dataset.set; S.settings[k] = k === "kcalTarget" ? +i.value : i.value.trim(); save(); }; i.oninput = store; i.onchange = () => { store(); toast("Saved"); }; });
   document.querySelectorAll("[data-eq]").forEach(i => i.onchange = () => { S.settings.eq[i.dataset.eq] = i.checked; save(); toast("Saved"); });
   document.querySelectorAll("[data-action]").forEach(b => b.onclick = () => {
     const a = b.dataset.action;
