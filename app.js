@@ -32,7 +32,7 @@ function save() {
     try { localStorage.setItem(KEY, JSON.stringify({ ...S, settings, cache: { wellness: [], activities: [], fetchedAt: null } })); toast("Storage full – synced data trimmed, your logs are safe"); }
     catch { toast("Could not save – storage full"); }
   }
-  scheduleBackup();
+  gh?.schedule();
 }
 const ACT_FIELDS = ["id", "name", "type", "start_date_local", "distance", "moving_time", "calories", "average_heartrate", "max_heartrate", "icu_hr_zone_times"];
 const WELL_FIELDS = ["id", "hrv", "restingHR", "sleepSecs", "sleepScore", "vo2max", "steps", "weight"];
@@ -75,7 +75,6 @@ async function sync(quiet = false) {
     ]);
     S.cache = { wellness: wellness.map(w => pick(w, WELL_FIELDS)), activities: activities.map(a => pick(a, ACT_FIELDS)), fetchedAt: new Date().toISOString() };
     save(); if (!quiet) toast(`Synced ${activities.length} activities`); render();
-    if (!S.restoredOnce && !Object.values(S.days).some(hasData)) restore(true);
   } catch (e) {
     const cors = e instanceof TypeError;
     if (!quiet || !(e.message || "").startsWith("Add your")) toast(cors ? "Blocked by the browser – add a proxy URL under Setup" : e.message);
@@ -83,71 +82,23 @@ async function sync(quiet = false) {
   } finally { btn.textContent = "Sync"; sync.busy = false; }
 }
 
-// ---- Backup to intervals.icu ----------------------------------------------------
-// One NOTE event per logged day, upserted by external_id, plus one "meta" note for tests and custom exercises.
-const BK = { prefix: "barsel-log-", meta: "barsel-meta", marker: "barsel-data:" };
+// ---- Backup to GitHub (private repo turulsen/training-data, file barsel.json) ---------------
 const hasData = d => !!d && (d.goDone || Object.values(d.items || {}).some(Boolean) || Object.values(d.go || {}).some(v => (v || []).some(x => x !== "" && x != null))
   || Object.values(d.small || {}).some(Boolean) || Object.values(d.cardio || {}).some(Boolean) || d.feel || d.kcal || d.notes || (d.bonus || []).length || Object.values(d.sore || {}).some(Boolean));
-const hash = o => { const t = JSON.stringify(o); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return String(h); };
-function daySummary(dIso, D) {
-  const p = dayPlan(new Date(dIso + "T12:00:00"), S.settings.start, S.settings.eq), parts = [];
-  if (p.go) parts.push(`GO ${p.go.title}: ${D.goDone ? "done" : p.go.blocks.flatMap(b => b.items).filter(it => it.mg && itemDone(D, it)).length + " exercises"}`);
-  for (const sm of p.small) if (D.small?.[sm.key]) parts.push(`${sm.title.split(" · ")[0]} ${D.small[sm.key]}`);
-  p.cardio.forEach((c, i) => { if (D.cardio?.[i]) parts.push(`${c.title.split(" · ")[0]} ✓`); });
-  if ((D.bonus || []).length) parts.push(`Bonus: ${D.bonus.map(b => b.n).join(", ")}`);
-  if (D.feel) parts.push(`Feel ${D.feel}/5`);
-  if (D.kcal) parts.push(`${D.kcal} kcal`);
-  if (D.notes) parts.push(`Notes: ${D.notes}`);
-  return parts.join("\n") || "Logged";
+const gh = GHBackup({
+  path: "barsel.json", tokenSlot: "barsel:ghtoken", label: "Barsel",
+  snapshot: () => { const { apiKey, ...settings } = S.settings; return { ...S, settings, cache: undefined }; },
+  restore: data => { const key = S.settings.apiKey; S = { ...structuredClone(DEFAULTS), ...data, cache: S.cache, settings: { ...DEFAULTS.settings, ...data.settings, apiKey: key } }; save(); render(); toast("Your logs were restored from the backup"); },
+  hasLocalData: () => Object.values(S.days).some(hasData) || Object.values(S.tests.w1 || {}).some(v => v !== "" && v != null),
+  onChange: () => { if (tab === "settings") renderBackupStatus(); },
+});
+function backupStatusText() {
+  const m = gh.status();
+  if (!gh.token()) return "Not set up – paste the token below.";
+  if (m.error) return `Last attempt failed: ${m.error}. It retries automatically.`;
+  return m.at ? `Last backup: ${new Date(m.at).toLocaleString("en-GB")}` : "Waiting for the first change to back up.";
 }
-const noteFor = (id, date, name, text, data) => ({ category: "NOTE", external_id: id, start_date_local: `${date}T00:00:00`, name,
-  description: `${text}\n\n—\nDon't edit below – used by the Barsel app to restore your logs.\n${BK.marker}${JSON.stringify(data)}` });
-let backupTimer = null;
-function scheduleBackup() { if (!S.settings.apiKey) return; clearTimeout(backupTimer); backupTimer = setTimeout(() => backup(true), 15000); }
-async function backup(quiet) {
-  if (backup.busy || !S.settings.apiKey) return; backup.busy = true;
-  try {
-    S.backupHash ||= {};
-    const events = [];
-    for (const [dIso, D] of Object.entries(S.days)) {
-      if (!hasData(D)) continue;
-      const h = hash(D); if (S.backupHash[dIso] === h) continue;
-      events.push([dIso, h, noteFor(BK.prefix + dIso, dIso, "Barsel log", daySummary(dIso, D), D)]);
-    }
-    const meta = { tests: S.tests, customEx: S.customEx, eq: S.settings.eq, start: S.settings.start, kcalTarget: S.settings.kcalTarget }, mh = hash(meta);
-    if (S.backupHash.meta !== mh) events.push(["meta", mh, noteFor(BK.meta, S.settings.start, "Barsel tests + settings", "Week 1 / week 15 tests and app settings.", meta)]);
-    if (events.length) {
-      await api("/events/bulk?upsert=true", "POST", events.map(e => e[2]));
-      for (const [k, h] of events) S.backupHash[k] = h;
-    }
-    S.backupAt = new Date().toISOString();
-    localStorage.setItem(KEY, JSON.stringify({ ...S, settings: { ...S.settings, apiKey: undefined } }));
-    if (!quiet) toast(events.length ? `Backed up ${events.length} item(s)` : "Backup already up to date");
-    if (tab === "settings") render();
-  } catch (e) { if (!quiet) toast(`Backup failed: ${e.message}`); console.error(e); }
-  finally { backup.busy = false; }
-}
-async function restore(quiet) {
-  try {
-    const events = await api(`/events?oldest=2026-01-01&newest=2028-12-31&category=NOTE`);
-    let days = 0;
-    for (const e of events) {
-      const i = (e.description || "").lastIndexOf(BK.marker); if (i < 0) continue;
-      let data; try { data = JSON.parse(e.description.slice(i + BK.marker.length)); } catch { continue; }
-      const id = e.external_id || "", date = (e.start_date_local || "").slice(0, 10);
-      if (id === BK.meta || e.name === "Barsel tests + settings") {
-        for (const w of ["w1", "w15"]) S.tests[w] = { ...(data.tests || {})[w], ...S.tests[w] };
-        for (const c of data.customEx || []) if (!S.customEx.some(x => x.n === c.n)) S.customEx.push(c);
-        if (data.eq) S.settings.eq = { ...data.eq, ...S.settings.eq };
-      } else if (id.startsWith(BK.prefix) || e.name === "Barsel log") {
-        const d = id.startsWith(BK.prefix) ? id.slice(BK.prefix.length) : date;
-        if (!hasData(S.days[d])) { S.days[d] = data; (S.backupHash ||= {})[d] = hash(data); days++; }
-      }
-    }
-    S.restoredOnce = true; save(); render();
-    if (!quiet || days) toast(days ? `Restored ${days} day(s) from intervals.icu` : "Nothing to restore – this phone already has everything");
-  } catch (e) { if (!quiet) toast(`Restore failed: ${e.message}`); console.error(e); }
-}
+function renderBackupStatus() { const el = document.querySelector("#bk-status"); if (el) el.textContent = backupStatusText(); }
 
 // ---- Derived data -----------------------------------------------------------
 function wellnessOn(dIso) { return S.cache.wellness.find(w => w.id === dIso); }
@@ -422,11 +373,11 @@ function viewSettings() {
     <label class="field"><span>API key (Settings → Developer Settings). Stored only on this phone.</span><input type="password" data-set="apiKey" value="${esc(s.apiKey)}" autocomplete="off"></label>
     <label class="field"><span>Proxy URL (only if Sync says the browser blocked it)</span><input type="url" data-set="proxy" value="${esc(s.proxy)}" placeholder="https://your-worker.workers.dev"></label>
     <button class="primary" data-action="sync">Test sync</button></div>
-  <div class="card"><h2>Backup to intervals.icu</h2>
-    <div class="muted small">Automatic. Every logged day is saved as a note in your intervals.icu calendar (“Barsel log”). On a new or wiped phone, paste the key and your logs come back by themselves.</div>
-    <div class="muted small mono" style="margin-top:6px">Last backup: ${S.backupAt ? new Date(S.backupAt).toLocaleString("en-GB") : "never"}</div>
-</div>
-  <div class="card"><h2>Backup</h2><div class="muted small">Your logs live in this browser only. Export now and then.</div>
+  <div class="card"><h2>Automatic backup</h2>
+    <div class="muted small">Your logs are saved to your private GitHub repo (training-data/barsel.json) about 30 s after each change and when you leave the app. On a new or wiped phone, paste the token and everything comes back by itself.</div>
+    <label class="field"><span>GitHub token ("Barsel backup")</span><input type="password" data-ghtoken value="${esc(gh.token())}" autocomplete="off"></label>
+    <div class="muted small mono" id="bk-status">${esc(backupStatusText())}</div></div>
+  <div class="card"><h2>Manual export</h2><div class="muted small">Not needed with the automatic backup – only for moving data by hand.</div>
     <div class="row wrap" style="margin-top:8px"><button data-action="export">Export JSON</button><label class="row"><button data-action="import">Import JSON</button><input type="file" accept="application/json" id="imp" hidden></label></div></div>
   <div class="muted small mono" style="text-align:center;padding:8px 0 16px">Barsel v${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</div>`;
 }
@@ -482,6 +433,7 @@ function bind() {
       if (c) c.onclick = () => showForm({ n: q.value.trim(), g: $("#bx-cg").value, custom: true });
     };
   }
+  document.querySelectorAll("[data-ghtoken]").forEach(i => i.onchange = async () => { gh.setToken(i.value); toast("Token saved"); if (await gh.restoreIfEmpty()) return; gh.flush(); renderBackupStatus(); });
   const imp = $("#imp"); if (imp) imp.onchange = async () => {
     try { const d = JSON.parse(await imp.files[0].text()); const key = S.settings.apiKey; S = { ...structuredClone(DEFAULTS), ...d }; S.settings.apiKey ||= key; save(); toast("Imported"); render(); }
     catch { toast("Not a valid backup file"); }
@@ -491,6 +443,7 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab =
 $("#sync-btn").onclick = () => sync(false);
 try { navigator.storage?.persist?.(); } catch {}
 render();
+gh.restoreIfEmpty();
 
 // Coming back to the app: jump to the new day if the date changed, and auto-sync if data is older than 30 min.
 let shownToday = iso(new Date());
@@ -502,7 +455,7 @@ function onReturn() {
   if (S.settings.apiKey && age > AUTO_SYNC_MIN && navigator.onLine !== false) sync(true);
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { document.activeElement?.dispatchEvent(new Event("input")); save(); clearTimeout(backupTimer); backup(true); }
+  if (document.hidden) { document.activeElement?.dispatchEvent(new Event("input")); save(); gh.flush(); }
   else onReturn();
 });
 window.addEventListener("pageshow", onReturn);

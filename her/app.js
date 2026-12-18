@@ -10,7 +10,21 @@ function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); return s ? { ...structuredClone(DEFAULTS), ...s, settings: { ...DEFAULTS.settings, ...s.settings, goals: { ...DEFAULTS.settings.goals, ...(s.settings || {}).goals } } } : structuredClone(DEFAULTS); }
   catch { return structuredClone(DEFAULTS); }
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} if (typeof gh !== "undefined") gh.schedule(); }
+// Automatisk backup til det private GitHub-repo (training-data/move.json)
+var gh = GHBackup({
+  path: "move.json", tokenSlot: "move:ghtoken", label: "Move",
+  snapshot: () => S,
+  restore: data => { S = { ...structuredClone(DEFAULTS), ...data, settings: { ...DEFAULTS.settings, ...data.settings, goals: { ...DEFAULTS.settings.goals, ...(data.settings || {}).goals } } }; save(); render(); toast("Dine data er hentet fra backuppen 🎉"); },
+  hasLocalData: () => S.runLog.length > 0 || S.homeLog.length > 0 || Object.values(S.days).some(v => v.snacks || v.minis || v.arms),
+  onChange: () => { const el = document.querySelector("#bk-status"); if (el) el.textContent = backupStatusText(); },
+});
+function backupStatusText() {
+  const m = gh.status();
+  if (!gh.token()) return "Ikke sat op – indsæt koden nedenfor.";
+  if (m.error) return `Sidste forsøg fejlede (${m.error}). Prøver igen automatisk.`;
+  return m.at ? `Sidste backup: ${new Date(m.at).toLocaleString("da-DK")}` : "Venter på første ændring.";
+}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -168,7 +182,10 @@ function viewSettings() {
   <div class="card"><h2>Finjustering</h2>
     <div class="row between" style="margin-top:8px"><span>Løbetur nr.</span><span class="row"><button data-runadj="-1">−</button><b>${S.runIdx + 1}</b><button data-runadj="1">+</button></span></div>
     <div class="muted small">Løber du allerede lidt? Spring frem til en tur, du klarer komfortabelt.</div></div>
-  <div class="card"><h2>Backup</h2><div class="muted small">Alt ligger kun på denne telefon.</div>
+  <div class="card"><h2>Automatisk backup</h2><div class="muted small">Alt du logger, gemmes automatisk et sikkert sted. Mister telefonen sine data, skal du bare indsætte koden igen – så kommer alt tilbage af sig selv.</div>
+    <label class="field"><span>Backup-kode (fra Gergő)</span><input type="password" data-ghtoken value="${esc(gh.token())}" autocomplete="off"></label>
+    <div class="muted small" id="bk-status">${esc(backupStatusText())}</div></div>
+  <div class="card"><h2>Manuel eksport</h2><div class="muted small">Ikke nødvendig med automatisk backup.</div>
     <div class="row wrap" style="margin-top:8px"><button data-act="export">Eksportér</button><button data-act="import">Importér</button><input type="file" id="imp" accept="application/json" hidden></div></div>
   <div class="muted small" style="text-align:center;padding:8px 0 16px">Move v${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</div>`;
 }
@@ -214,8 +231,11 @@ function bind() {
   document.querySelectorAll("[data-set]").forEach(i => i.onchange = () => { S.settings[i.dataset.set] = i.value.trim(); save(); toast("Gemt"); });
   document.querySelectorAll("[data-goal]").forEach(i => i.onchange = () => { S.settings.goals[i.dataset.goal] = Math.max(1, +i.value || 1); save(); toast("Gemt"); });
   document.querySelectorAll("[data-runadj]").forEach(b => b.onclick = () => act(() => S.runIdx = Math.max(0, Math.min(RUNS.length - 1, S.runIdx + +b.dataset.runadj))));
+  document.querySelectorAll("[data-ghtoken]").forEach(i => i.onchange = async () => { gh.setToken(i.value); toast("Gemt"); if (await gh.restoreIfEmpty()) return; gh.flush(); });
   const imp = $("#imp"); if (imp) imp.onchange = async () => { try { S = { ...structuredClone(DEFAULTS), ...JSON.parse(await imp.files[0].text()) }; save(); render(); toast("Importeret"); } catch { toast("Ikke en gyldig backup"); } };
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
 try { navigator.storage?.persist?.(); } catch {}
 render();
+gh.restoreIfEmpty();
+document.addEventListener("visibilitychange", () => { if (document.hidden) gh.flush(); });

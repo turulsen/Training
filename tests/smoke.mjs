@@ -85,31 +85,38 @@ async function page() {
   await ctx.close();
 }
 
-// ---- Barsel: automatic backup + restore via intervals.icu notes (mocked) ----
-{
-  const notes = new Map();
+// ---- Automatic GitHub backup + restore, both apps (mocked GitHub) ----
+async function backupRoundTrip({ app, url, tokenSlot, file, act, check }) {
+  const files = new Map(); let puts = 0;
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx.route("https://intervals.icu/**", async r => {
-    const u = r.request().url(), m = r.request().method();
-    if (u.includes("/events/bulk") && m === "POST") { for (const e of JSON.parse(r.request().postData())) notes.set(e.external_id, e); return r.fulfill({ contentType: "application/json", body: "[]" }); }
-    if (u.includes("/events")) return r.fulfill({ contentType: "application/json", body: JSON.stringify([...notes.values()]) });
-    return r.fulfill({ contentType: "application/json", body: "[]" });
+  await ctx.route("https://intervals.icu/**", r => r.fulfill({ status: 401, body: "" }));
+  await ctx.route("https://api.github.com/**", async r => {
+    const req = r.request(), name = req.url().split("/contents/")[1].split("?")[0];
+    if (req.method() === "PUT") { const b = JSON.parse(req.postData()); puts++; files.set(name, b.content); return r.fulfill({ contentType: "application/json", body: JSON.stringify({ content: { sha: "s" + puts } }) }); }
+    if (!files.has(name)) return r.fulfill({ status: 404, body: "{}" });
+    return r.fulfill({ contentType: "application/json", body: JSON.stringify({ sha: "s" + puts, content: files.get(name) }) });
   });
   const pg = await ctx.newPage(); const errors = []; pg.on("pageerror", e => errors.push(e.message));
-  await pg.addInitScript(clock + "if(!sessionStorage.getItem('wiped')) localStorage.setItem('barsel:apikey','k');");
-  await pg.goto(`${base}/index.html`); await pg.waitForTimeout(300);
-  await pg.click("[data-small=pullReps][data-step='5']"); await pg.fill("[data-notes]", "backup me");
+  await pg.addInitScript(clock + `if (!localStorage.getItem('${tokenSlot}')) localStorage.setItem('${tokenSlot}', 'tok');`);
+  await pg.goto(`${base}${url}`); await pg.waitForTimeout(300);
+  await act(pg);
   await pg.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))");
-  await pg.waitForTimeout(400);
-  ok(notes.has("barsel-log-2027-01-11"), "barsel: day backed up to intervals.icu automatically");
-  ok((notes.get("barsel-log-2027-01-11")?.description || "").includes("Notes: backup me"), "barsel: backup note is readable in the calendar");
-  // wipe the phone, paste the key again → logs come back without any button
-  await pg.evaluate("localStorage.clear(); localStorage.setItem('barsel:apikey','k'); sessionStorage.setItem('wiped','1')");
+  await pg.waitForTimeout(500);
+  ok(files.has(file), `${app}: backed up to GitHub (${file}) when leaving the app`);
+  const saved = files.has(file) ? Buffer.from(files.get(file), "base64").toString() : "";
+  ok(!/apiKey"\s*:\s*"[^"]|"tok"/.test(saved), `${app}: no API key or token inside the backup`);
+  await pg.evaluate(`localStorage.clear(); localStorage.setItem('${tokenSlot}', 'tok')`);
   await pg.reload(); await pg.waitForTimeout(800);
-  ok(await pg.inputValue("[data-notes]") === "backup me", "barsel: logs restored automatically on a wiped phone");
-  ok(errors.length === 0, `barsel: no JS errors in backup test ${errors.join(" | ")}`);
+  ok(await check(pg), `${app}: wiped phone restores itself from GitHub`);
+  ok(errors.length === 0, `${app}: no JS errors in backup test ${errors.join(" | ")}`);
   await ctx.close();
 }
+await backupRoundTrip({ app: "barsel", url: "/index.html", tokenSlot: "barsel:ghtoken", file: "barsel.json",
+  act: async pg => { await pg.evaluate("localStorage.setItem('barsel:apikey','secret-key')"); await pg.click("[data-small=pullReps][data-step='5']"); await pg.fill("[data-notes]", "backup me"); },
+  check: async pg => await pg.inputValue("[data-notes]") === "backup me" });
+await backupRoundTrip({ app: "move", url: "/her/index.html", tokenSlot: "move:ghtoken", file: "move.json",
+  act: async pg => { await pg.click("[data-act=snack]"); await pg.click("[data-run='easy']"); },
+  check: async pg => await pg.isVisible("text=Løbetur 1 af 30") && (await pg.textContent("#streak")).includes("1") });
 
 // ---- Move (hers) ----
 {
