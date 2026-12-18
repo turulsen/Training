@@ -24,10 +24,10 @@ Two apps, one repo: **Barsel** (`/`, his) and **Move** (`/her/`, hers, Danish). 
 Small P3 fixes and doc edits can go straight to `main` if `npm test` passes locally.
 
 ## 4. Data rules – the one thing that must never break
-- All logs live in the browser (`localStorage`): `barsel:v1`, `barsel:apikey`, `move:v1`. **Never rename these keys or remove fields.**
+- All logs live in the browser (`localStorage`): `barsel:v1`, `barsel:apikey`, `barsel:ghtoken`, `move:v1`, `move:ghtoken`. **Never rename these keys or remove fields.**
 - Changing a stored shape → add a migration in `load()` and bump the key suffix only with a migration from the old key.
-- No health data in the repo, ever. API keys only on the phone.
-- Before a risky release: export a backup from Setup / Indstillinger.
+- No health data in this repo, ever. Backups go only to the **private** repo `turulsen/training-data` (one JSON file per app, written by `backup.js`). API keys and GitHub tokens stay on the phones and are never part of a backup.
+- Restoring an older state: open the file's history in `training-data`, copy that version, and import it via Setup → Import.
 
 ## 5. CI
 `.github/workflows/ci.yml` runs on every push and PR:
