@@ -5,6 +5,7 @@ Add new entries under **[Unreleased]**; `npm run release` moves them to the new 
 
 ## [Unreleased]
 ### Added
+- Barsel: daily export of the last 12 months of intervals.icu data (activities, HR, load, HRV, sleep, VO2max, fitness/fatigue) to the private repo as intervals.json, for training reviews
 - Both: install manifests (proper app icon and full-screen app on Android), and the browser is asked to keep stored data persistent
 - Both: automatic backup to the private repo turulsen/training-data (barsel.json, move.json) ~30 s after changes and when leaving the app; a new or wiped phone restores itself once the token is pasted
 - Barsel: auto-sync from intervals.icu on open and when returning to the app (if data is older than 30 min)

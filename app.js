@@ -75,6 +75,7 @@ async function sync(quiet = false) {
     ]);
     S.cache = { wellness: wellness.map(w => pick(w, WELL_FIELDS)), activities: activities.map(a => pick(a, ACT_FIELDS)), fetchedAt: new Date().toISOString() };
     save(); if (!quiet) toast(`Synced ${activities.length} activities`); render();
+    exportIntervals();
   } catch (e) {
     const cors = e instanceof TypeError;
     if (!quiet || !(e.message || "").startsWith("Add your")) toast(cors ? "Blocked by the browser – add a proxy URL under Setup" : e.message);
@@ -99,6 +100,26 @@ function backupStatusText() {
   return m.at ? `Last backup: ${new Date(m.at).toLocaleString("en-GB")}` : "Waiting for the first change to back up.";
 }
 function renderBackupStatus() { const el = document.querySelector("#bk-status"); if (el) el.textContent = backupStatusText(); }
+
+// ---- Daily intervals.icu export to the private repo (for training reviews) ---------------------
+const EXPORT_ACT = ["id", "name", "type", "start_date_local", "distance", "moving_time", "elapsed_time", "average_speed", "average_heartrate", "max_heartrate",
+  "average_cadence", "total_elevation_gain", "calories", "icu_training_load", "icu_hr_zone_times", "icu_intensity", "trimp"];
+const EXPORT_WELL = ["id", "hrv", "restingHR", "sleepSecs", "sleepScore", "vo2max", "weight", "ctl", "atl", "rampRate", "steps"];
+async function exportIntervals() {
+  if (!gh.token() || !S.settings.apiKey) return;
+  const today = iso(new Date());
+  if (S.exportedOn === today) return;
+  try {
+    const newest = today, oldest = iso(addDays(new Date(), -365));
+    const [acts, well] = await Promise.all([
+      api(`/activities?oldest=${oldest}&newest=${newest}&fields=${EXPORT_ACT.join(",")}`),
+      api(`/wellness?oldest=${oldest}&newest=${newest}`),
+    ]);
+    const ok = await gh.putFile("intervals.json", { exportedAt: new Date().toISOString(), from: oldest, to: newest,
+      activities: acts.map(a => pick(a, EXPORT_ACT)), wellness: well.map(w => pick(w, EXPORT_WELL)) }, `intervals.icu export ${today}`);
+    if (ok) { S.exportedOn = today; save(); }
+  } catch (e) { console.error("export failed", e); }
+}
 
 // ---- Derived data -----------------------------------------------------------
 function wellnessOn(dIso) { return S.cache.wellness.find(w => w.id === dIso); }
