@@ -19,6 +19,12 @@ function migrate(st) {
       else { D.small.legSplit ??= D.small.legSets; D.small.legThrust ??= D.small.legSets; }
       delete D.small.legSets;
     }
+    // v1.2: evening core changed from one tap per session to sets × reps
+    if (D.small && D.small.coreSets === 1 && !D.coreV2) {
+      const core = dayPlan(new Date(dIso + "T12:00:00"), st.settings.start, st.settings.eq).small.find(x => x.key === "coreSets");
+      if (core) D.small.coreSets = core.target;
+      D.coreV2 = true;
+    }
   }
   return st;
 }

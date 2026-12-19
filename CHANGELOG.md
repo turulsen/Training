@@ -5,6 +5,9 @@ Add new entries under **[Unreleased]**; `npm run release` moves them to the new 
 
 ## [Unreleased]
 ### Changed
+- Barsel: evening core rotates (candlesticks, crunches, accordions, side/Copenhagen plank, reverse crunch + dead bug, hanging raises; Sunday off) with sets × reps
+- Barsel: baby-loaded leg work made hard enough to count (1½ split squats with tempo, hip thrusts to ~2 short of failure); Lower B finisher gets sliding leg curls for hamstring knee flexion
+### Changed
 - Barsel: Sunday run is called "Sunday Z2 run" until it reaches 60 min (week 6); only then "Long Z2 run"
 ### Changed
 - Barsel: small sessions rotate daily and complement the day's GO session (no push on the push day, no pull on the pull day, no extra legs on lower days or before the long run); reps progress by phase
