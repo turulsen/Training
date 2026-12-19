@@ -29,7 +29,7 @@ Personal logs never go in this repo – they are backed up automatically to the 
 | Interval recovery | walk/jog until HR ≤ 120 | rule – never timed recoveries |
 | VO2max | Garmin 48 (≈80th percentile, men 30–39); HR/pace estimate ~50–54 | Dec 2026 |
 | Running baseline | 403 km in 2026, ~8 km/week, 22 weeks with no run; easy pace ~5:30–5:50 at ~140 bpm, flat all year | intervals.icu export |
-| 5 km | 24:40 (19 Dec 2026, positive split 4:35 → 5:14 → 4:51, max HR 178) – retest 9 Jan with even pacing | Tests tab |
+| 5 km | 24:36 (19 Dec 2026, Garmin; laps 4:35 · 4:51 · 5:06 · 5:14 · 4:51, max HR 178) – retest 9 Jan with even pacing | Tests tab |
 | Cluster openers | decline KB push-up ~40 · pull-up ~10–12 · goblet 24 kg ~15–20 · push-ups ~60 | pre-barsel; replace with week-1 test results |
 
 Tests (Tests tab): week 1 and week 15 – 5 km time trial, max push-ups, max pull-ups, goblet 24 kg max, waist, weight, Garmin VO2max, max HR seen. Same warm-up both times (10–15 min easy, 4 × 20 s strides, 2–3 min easy).
@@ -52,7 +52,7 @@ Lower days sit two days before interval days. Walks fill the rest (most of the d
 
 **Small sessions** (baby awake, `SMALL_ROTATION` + `ROT`): rotate daily and complement the day's GO – no push on the push day, no pull on the pull day, no extra legs on lower days or the day before the Sunday run. Reps use three **tiers**: build/deload/test → load (wk 6–9) → peak (wk 11–14). Evening core rotates too (Sunday off). Baby-loaded leg work must be taken to ~2 reps short of failure, or it's only movement practice.
 
-**Running** (`Z2`, `LONG` tables): ramps from the real baseline, ≈22 km/week in week 1 to ≈38 km at peak, +5–10 %/week, deloads in weeks 5 and 10. Intervals: Saturday VO2max, solo – 4 × 4 → 5 × 4 (peak: same reps, more time above 169). Wednesday threshold with the stroller from week 4 – 155–165 bpm, 2 min easy jog between: 3 × 6 → 3 × 8 → 3 × 10 min (deloads 2 × 6 / 2 × 8), peak 4 × 8 → 3 × 12 → 2 × 15 min. Why threshold: the Dec 2026 5K (24:40, ~4:35 → 5:14/km fade, HR 164–166 in km 2–4) showed threshold endurance, not VO2max, is the limiter – race fitness ≈ VDOT 39 vs Garmin VO2max 48. Garmin VO2max is only fed by solo runs saved as "Run" – stroller runs go under another activity type.
+**Running** (`Z2`, `LONG` tables): ramps from the real baseline, ≈22 km/week in week 1 to ≈38 km at peak, +5–10 %/week, deloads in weeks 5 and 10. Intervals: Saturday VO2max, solo – 4 × 4 → 5 × 4 (peak: same reps, more time above 169). Wednesday threshold with the stroller from week 4 – 155–165 bpm, 2 min easy jog between: 3 × 6 → 3 × 8 → 3 × 10 min (deloads 2 × 6 / 2 × 8), peak 4 × 8 → 3 × 12 → 2 × 15 min. Why threshold: the Dec 2026 5K (24:36, 4:35 → 5:14/km fade, HR 164–166 in km 2–4) showed threshold endurance, not VO2max, is the limiter – race fitness ≈ VDOT 39 vs Garmin VO2max 48. Garmin VO2max is only fed by solo runs saved as "Run" – stroller runs go under another activity type.
 
 **Back-from-a-break rules** (weeks 1–2): clusters at max − 2; new eccentric-heavy moves (pistols, Nordics, 1½ split squats, negatives, archers) at half volume in week 1; one interval session a week until week 4.
 
