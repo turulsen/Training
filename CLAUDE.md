@@ -1,6 +1,6 @@
 # Notes for Claude
 
-Read PROTOCOL.md first and follow it: roadmap → branch → `npm test` → CHANGELOG.
+Read PLAN-GUIDE.md (how the plans work, key numbers, review rules) and PROTOCOL.md first and follow it: roadmap → branch → `npm test` → CHANGELOG.
 
 - `/` Barsel (his): `plan.js` holds all programming, `app.js` renders it, `exercises.js` is the bonus library.
 - `/her/` Move (hers): Danish UI. Exercise options are `"Danish name|sets × reps|English YouTube search term"`.

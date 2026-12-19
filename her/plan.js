@@ -81,7 +81,7 @@ const HOME = {
   A: { title: "Baller + forlår", slots: ["squat", "hip", "fours", "core"] },
   B: { title: "Ben + lår", slots: ["lunge", "hinge", "side", "core2"] },
 };
-const WARMUP = "2 min: skulderrul × 10, hagetræk × 8 (blidt for nakken), kat-ko × 8, 10 langsomme squats.";
+const WARMUP = "2–3 min: skulderrul × 10, hagetræk × 8 (blidt for nakken), kat-ko × 8, 10 langsomme squats, 15 langsomme tåhævninger (styrker lægge og akillessener til løb i barfodssko).";
 const NECK_NOTE = "Nakke: hovedet bliver i måtten i alle core-øvelser. Strammer nakken, så læg et foldet håndklæde under hovedet og fortsæt med benene.";
 
 // ---- Kontor-snacks – én pr. pause, ca. 1–2 min ----------------------------------

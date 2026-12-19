@@ -14,15 +14,17 @@ function weekParams(w) {
   const Z2 = { 1: 20, 2: 25, 3: 25, 4: 30, 5: 25, 6: 30, 7: 35, 8: 35, 9: 40, 10: 30, 11: 40, 12: 45, 13: 45, 14: 45, 15: 30 };
   const LONG = { 1: 35, 2: 40, 3: 45, 4: 50, 5: 40, 6: 55, 7: 60, 8: 65, 9: 70, 10: 55, 11: 75, 12: 80, 13: 85, 14: 90, 15: 60 };
   const run = { z2: Z2[w] ?? 30, long: LONG[w] ?? 60 };
-  if (w === 1) return { ...base, ...run, phase: "Test + intro", rounds: 2, mainRounds: 2, test: true,
+  // Weeks 1–2 back from a low-activity autumn: clusters 2 reps short of max, one interval session a week (Saturday) until week 4.
+  if (w === 1) return { ...base, ...run, phase: "Test + intro", rounds: 2, mainRounds: 2, test: true, finisher: false, rir: true,
     wed: null, sat: "5 km time trial", pull: 4, push: 20 };
-  if (w <= 4) return { ...base, ...run, phase: "Build", wed: w === 2 ? "5 × 2 min" : "6 × 2 min", sat: "4 × 4 min", pull: 5, push: 25 };
+  if (w <= 4) return { ...base, ...run, phase: "Build", rir: w === 2, wed: w <= 3 ? null : "6 × 2 min", sat: "4 × 4 min", pull: 5, push: 25 };
   if (w === 5 || w === 10) return { ...base, ...run, phase: "Deload", rounds: 2, mainRounds: 2, finisher: false, deload: true,
     wed: "4 × 2 min", sat: "3 × 4 min", pull: 4, push: 20 };
-  if (w <= 9) return { ...base, ...run, phase: "Load", mainRounds: 4, tempo: "4 s down, 1 s pause",
+  // Progress by tempo, pauses and intensity – not more cluster rounds (GO must fit a 30-min nap).
+  if (w <= 9) return { ...base, ...run, phase: "Load", tempo: "4 s down, 1 s pause",
     wed: "5 × 3 min", sat: "5 × 4 min", pull: 6, push: 30 };
-  if (w <= 14) return { ...base, ...run, phase: "Peak", mainRounds: 4, tempo: "4 s down, 1 s pause",
-    wed: "6 × 3 min", sat: "6 × 4 min", pull: 7, push: 30 };
+  if (w <= 14) return { ...base, ...run, phase: "Peak", tempo: "4 s down, 2 s pause",
+    wed: "6 × 3 min", sat: "5 × 4 min, faster", pull: 7, push: 30 };
   return { ...base, ...run, phase: "Retest", rounds: 2, mainRounds: 2, finisher: false, test: true,
     wed: null, sat: "5 km time trial", pull: 4, push: 20 };
 }
@@ -35,7 +37,7 @@ function ex(eq) {
     split: eq.kb16 ? "Bulgarian split squat, 2×16 kg suitcase" : "Bulgarian split squat, 24 kg goblet",
     push: eq.rings ? "Ring push-up (rings low, feet elevated)" : "Decline KB push-up (feet on chair, hands on KBs)",
     dip: eq.rings ? "Ring dip" : "Pseudo-planche push-up",
-    row: eq.rings ? "Ring row (feet elevated)" : "KB bent-over row 24 kg",
+    row: eq.rings ? "Ring row (feet elevated)" : "KB 1½ bent-over row 24 kg, 2 s hold at the top",
     press: eq.kb16 ? "Double KB press 2×16 kg" : "KB press 24 kg (single arm)",
     pull: eq.vest ? "Pull-up (vest from week 6)" : "Pull-up",
   };
@@ -66,28 +68,29 @@ const CLUSTER ="max / 30 s / ½ / 15 s / ¼ / 90 s";
 function goSession(type, w, eq) {
   const p = weekParams(w), e = ex(eq);
   const R = p.rounds, M = p.mainRounds;
+  const CL = p.rir ? `${CLUSTER} · start at max − 2 (2 reps in reserve) – back from a quiet autumn` : CLUSTER;
   const warm = { name: "Warm-up · 3 min", items: [{ ex: "Speed rope 90 s, then 10 slow reps of the first exercise", rx: "", log: "none" }] };
   const S = {
     lowerA: {
       title: "Lower A – squat", blocks: [warm,
         { name: `A · cluster superset × ${M}`, items: [
-          { ex: e.squat, rx: `${CLUSTER} · ${p.tempo}`, log: "rounds", n: M, key: "squat" },
+          { ex: e.squat, rx: `${CL} · ${p.tempo}`, log: "rounds", n: M, key: "squat" },
           { ex: "Ab wheel rollout", rx: "6–10, between squat rounds", log: "none" }] },
         { name: `B · superset × ${R}`, items: [
           { ex: e.split, rx: "max − 2 reps / leg", log: "sets", n: R, key: "split" },
           { ex: "Banded deadlift (35 + 45 kg anchored to 24 kg KB)", rx: "15–20", log: "sets", n: R, key: "banddl" }] },
-        p.finisher && { name: "Finisher · 5 min", items: [{ ex: "KB swing 24 kg EMOM", rx: w >= 11 ? "20 / min" : "15 / min", log: "none" }] },
+        p.finisher && { name: "Finisher · 5 min · only if the nap allows", items: [{ ex: "KB swing 24 kg EMOM", rx: w >= 11 ? "20 / min" : "15 / min", log: "none" }] },
       ].filter(Boolean)
     },
     lowerB: {
       title: "Lower B – hinge + single leg", blocks: [warm,
         { name: `A · cluster superset × ${M}`, items: [
-          { ex: "Banded deadlift (35 + 45 kg on 24 kg KB)", rx: `${CLUSTER} · pause at lockout`, log: "rounds", n: M, key: "banddl_cl" },
+          { ex: "Banded deadlift (35 + 45 kg on 24 kg KB)", rx: `${CL} · pause at lockout`, log: "rounds", n: M, key: "banddl_cl" },
           { ex: "Hollow body hold", rx: "30 s", log: "none" }] },
         { name: `B · superset × ${R}`, items: [
           { ex: "KB single-leg RDL 24 kg", rx: "8–10 / leg, 3 s down", log: "sets", n: R, key: "slrdl" },
           { ex: w >= 6 ? "Pistol squat (to box if needed)" : "Cossack squat 10 kg", rx: "max − 2 / side", log: "sets", n: R, key: "pistol" }] },
-        p.finisher && { name: "Finisher · 4 min", items: [
+        p.finisher && { name: "Finisher · 4 min · only if the nap allows", items: [
           { ex: "Sissy squat", rx: "2 × max", log: "none" },
           { ex: "Sliding leg curl (towel or socks on the floor)", rx: "2 × max, hips up, slow return. Hamstrings at the knee.", log: "sets", n: 2, key: "legcurl" }] },
       ].filter(Boolean)
@@ -95,12 +98,12 @@ function goSession(type, w, eq) {
     upperA: {
       title: "Upper A – push", blocks: [warm,
         { name: `A · cluster superset × ${M}`, items: [
-          { ex: e.push, rx: `${CLUSTER} · opens ~40`, log: "rounds", n: M, key: "pushup" },
+          { ex: e.push, rx: `${CL} · opens ~40`, log: "rounds", n: M, key: "pushup" },
           { ex: "Band row 45 kg", rx: "15", log: "none" }] },
         { name: `B · superset × ${R}`, items: [
           { ex: e.press, rx: "6–8 / arm", log: "sets", n: R, key: "press" },
           { ex: "Band face pull 15 kg", rx: "20", log: "none" }] },
-        p.finisher && { name: "C · 2 rounds", items: [
+        p.finisher && { name: "C · 2 rounds · only if the nap allows", items: [
           { ex: "Lateral raise 2×5 kg – mechanical drop", rx: "20 strict + 10 cheat + 10 partials", log: "none" },
           { ex: e.dip, rx: "max − 2", log: "sets", n: 2, key: "dip" }] },
       ].filter(Boolean)
@@ -108,12 +111,12 @@ function goSession(type, w, eq) {
     upperB: {
       title: "Upper B – pull", blocks: [warm,
         { name: `A · cluster superset × ${M}`, items: [
-          { ex: e.pull, rx: `${CLUSTER} · opens ~10`, log: "rounds", n: M, key: "pullup" },
+          { ex: e.pull, rx: `${CL} · opens ~10`, log: "rounds", n: M, key: "pullup" },
           { ex: "Push-up", rx: "15, between rounds", log: "none" }] },
         { name: `B · superset × ${R}`, items: [
-          { ex: e.row, rx: "10–12 / arm (rings: max − 2)", log: "sets", n: R, key: "row" },
+          { ex: e.row, rx: "8–10 / arm, 1½ reps (rings: max − 2)", log: "sets", n: R, key: "row" },
           { ex: "Band pull-down 35 kg", rx: "15–20", log: "none" }] },
-        p.finisher && { name: "C · 2 rounds", items: [
+        p.finisher && { name: "C · 2 rounds · only if the nap allows", items: [
           { ex: "Band curl 15 kg + 5 kg hammer curl", rx: "20 + max", log: "none" },
           { ex: w >= 6 ? "Dragon flag (negatives ok)" : "Hanging knee raise", rx: "5–8", log: "none" }] },
       ].filter(Boolean)
@@ -148,11 +151,12 @@ function cardio(kind, w) {
     case "walk": return { title: "Walk · 45–90 min", rx: `Stroller or carrier, Z1–Z2 (<${z.z2[1]}). Carrier = walking only, no running or bouncing. Most of the daily kcal comes from this.` };
     case "wedIntervals": return p.wed
       ? { title: `VO2max intervals, stroller · ${p.wed}`, rx: `10 min Z2 warm-up on the flat Brabrand Sø path → ${p.wed} at HR > ${z.z5}. ${gate} 5–10 min cool-down. Save as a non-"Run" activity.` }
-      : { title: `Easy Z2 · ${p.z2} min`, rx: `${w === 1 ? "Test week" : "Retest week"} – no intervals, keep the legs fresh for Saturday's 5 km. HR ${z.z2[0]}–${z.z2[1]}.` };
+      : { title: `Easy Z2 · ${p.z2} min`, rx: `${w === 1 ? "Test week – keep the legs fresh for Saturday's 5 km." : w <= 3 ? "One interval session a week until week 4 (Saturday) – back from a quiet autumn." : "Retest week – keep the legs fresh for Saturday's 5 km."} HR ${z.z2[0]}–${z.z2[1]}.` };
     case "satIntervals": return p.sat.includes("trial")
       ? { title: `Solo ${p.sat}`, rx: "No stroller. 10 min easy + 3 strides → all-out 5 km, last 400 m flat out (checks max HR). Log time on the Tests tab. Save as Run – this one feeds Garmin VO2max." }
-      : { title: `VO2max intervals, solo · ${p.sat}`, rx: `No stroller, wife at home. 10–15 min Z2 → ${p.sat} at HR > ${z.z5} (aim to reach it by minute 2). ${gate} Save as Run – this is the run Garmin should estimate VO2max from.` };
-    case "long": return { title: `${p.long >= 60 ? "Long Z2 run" : "Sunday Z2 run"} · ${p.long} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}, stroller or solo. Counts for the km competition. If HR drifts above ${z.z2[1]}, walk 1 min.` };
+      : { title: `VO2max intervals, solo · ${p.sat}`, rx: `No stroller, wife at home. 10–15 min Z2 → ${p.sat} at HR > ${z.z5} (${w >= 11 ? "reach it within 90 s and hold it – more time above 169 per rep is the progression, not more reps" : "aim to reach it by minute 2"}). ${gate} Save as Run – this is the run Garmin should estimate VO2max from.` };
+    case "long": if (w === 1) return { title: "Aerobic threshold test · 45 min", rx: "Solo, no stroller, flat route. 10 min easy, then 35 min at a steady 135–138 bpm. Save as Run. Claude checks the heart-rate drift in intervals.icu: under 5 % → Z2 ceiling goes up to ~138." };
+      return { title: `${p.long >= 60 ? "Long Z2 run" : "Sunday Z2 run"} · ${p.long} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}, stroller or solo. Counts for the km competition. If HR drifts above ${z.z2[1]}, walk 1 min.` };
   }
 }
 
@@ -203,8 +207,9 @@ function smallSessions(dayType, w, weekday) {
   const rot = SMALL_ROTATION[weekday ?? 1];
   const item = (key, mg, id, group) => {
     const x = ROT[id], reps = x.r[tier];
-    return { key, mg: [mg], group, title: x.perRound ? `${x.t} · ${x.sets} rounds` : `${x.t} · ${x.sets} × ${reps}`,
-      rx: x.rx + (x.perRound ? "" : " Each + is one set."), target: x.sets * reps, step: reps };
+    const sets = w === 1 && ["pistol", "nordic", "splitB", "negative", "archer"].includes(id) ? Math.ceil(x.sets / 2) : x.sets;
+    return { key, mg: [mg], group, title: x.perRound ? `${x.t} · ${sets} rounds` : `${x.t} · ${sets} × ${reps}`,
+      rx: x.rx + (x.perRound ? "" : " Each + is one set.") + (sets < x.sets ? " Half volume in week 1 – new eccentric load." : ""), target: sets * reps, step: reps };
   };
   const out = [];
   if (rot.pull) out.push(item("pullReps", "pull", rot.pull));
