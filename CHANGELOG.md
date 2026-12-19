@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Changed
+- Barsel: Wednesday stroller sessions are threshold intervals from week 4 (155–165 bpm, 3 × 6 → 2 × 15 min) instead of VO2max intervals – the 5K test showed threshold endurance is the limiter, and a steady effort suits the stroller
 ### Added
 - Barsel: shoe test for numb feet on run days – window lacing + heel lock → elastic laces → thinner socks → gaiter; one-tap result after each run, escalates after 2 numb runs, solved after 2 numb-free runs
 ### Changed
