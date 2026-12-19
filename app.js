@@ -154,13 +154,12 @@ function balance(endIso) {
   const end = new Date(endIso + "T12:00:00");
   for (let i = 1; i <= 7; i++) {
     const d = addDays(end, -i), dIso = iso(d);
-    if (dIso < S.settings.start) continue;
-    const p = dayPlan(d, S.settings.start, S.settings.eq), D = S.days[dIso];
+    const p = dayPlan(d, S.settings.start, S.settings.eq), D = S.days[dIso];   // pre-start days count too, against the preview week
     for (const b of p.go?.blocks || []) for (const it of b.items) {
       if (it.mg) add(it.mg, it.ex.split(" (")[0], it.sets, itemDone(D, it) ? it.sets : 0);
     }
     for (const sm of p.small) {
-      const planned = sm.target / sm.step, done = Math.min(planned, Math.floor((D?.small?.[sm.key] || 0) / sm.step));
+      const planned = sm.target / sm.step, done = Math.floor((D?.small?.[sm.key] || 0) / sm.step);   // extra sets beyond the plan count too
       for (const g of sm.mg) add(g, sm.title.split(" · ")[0] + " (small)", planned, done);
     }
     for (const [k, v] of Object.entries(D?.small || {})) if (k.startsWith("catch_") && v) add(k.slice(6), "Catch-up sets", 0, v);

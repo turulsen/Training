@@ -58,6 +58,18 @@ async function page() {
   ok(pg.errors.length === 0, `barsel: no JS errors ${pg.errors.join(" | ")}`);
 }
 
+// ---- Barsel: days before the plan starts still count in muscle balance ----
+{
+  const pg = await page();
+  await pg.addInitScript(`localStorage.setItem('barsel:v1', JSON.stringify({settings:{start:'2027-02-01'}, days:{'2027-01-08':{go:{},small:{pushReps:100},cardio:{},bonus:[{n:'Pistol squat',g:'legs',sets:3,reps:10}]}}}))`);
+  await pg.goto(`${base}/index.html`);
+  const b = await pg.evaluate("balance('2027-01-12')");
+  ok(b.push.done === 5, `barsel: pre-start push-ups count, 100 reps = 5 sets, not capped (got ${b.push.done})`);
+  ok(b.legs.bonus === 3, `barsel: pre-start bonus pistols count in legs (got ${b.legs.bonus})`);
+  await pg.click("[data-tab=week]");
+  ok((await pg.textContent("main")).includes("+ 3 bonus"), "barsel: Week tab shows the bonus sets");
+}
+
 // ---- Barsel: storage nearly full from an old oversized cache ----
 {
   const pg = await page();
