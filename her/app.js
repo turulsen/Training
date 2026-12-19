@@ -123,7 +123,8 @@ function viewToday() {
       <div class="muted small">${esc(RUN_TIPS[r.n % RUN_TIPS.length])}</div>
       ${ranToday ? `<div class="done-note" style="margin-top:10px">Klaret i dag ✓ (${ranToday.feel === "hard" ? "du gentager den næste gang" : FEEL[ranToday.feel]})</div><button class="link" data-act="run-undo">Fortryd</button>`
         : `<div class="muted small" style="margin-top:10px">Hvordan føltes det?</div><div class="feel">
-          <button class="run" data-run="easy">Let</button><button class="run" data-run="just right">Tilpas</button><button data-run="hard">For hårdt</button></div>`}</div>`;
+          <button class="run" data-run="easy">Let</button><button class="run" data-run="just right">Tilpas</button><button data-run="hard">For hårdt</button></div>
+          <button class="link" data-run="too-easy">Alt for let? Spring en tur frem</button>`}</div>`;
   } else h += `<div class="card run"><h2>Du kan løbe 5 km 🎉</h2><div class="muted small">Hold 2–3 rolige ture om ugen – og find det næste mål (hurtigere 5 km eller 10 km).</div></div>`;
 
   // Home
@@ -215,7 +216,7 @@ async function showPushState() {
 
 // ---- Events ------------------------------------------------------------------------
 const CHEERS = ["Godt gået!", "Det tæller!", "Se dig lige", "En mere ✓", "Ballerne siger tak"];
-const FEEL = { easy: "let", "just right": "tilpas", hard: "for hårdt" };
+const FEEL = { easy: "let", "just right": "tilpas", hard: "for hårdt", "too-easy": "alt for let" };
 const cheer = () => CHEERS[Math.floor(Math.random() * CHEERS.length)];
 function bind() {
   const d = today(), D = day(d);
@@ -228,15 +229,15 @@ function bind() {
     if (a === "home") act(() => { S.homeLog.push({ date: d, type: S.homeNext, level: level() }); S.homeNext = S.homeNext === "A" ? "B" : "A"; },
       S.homeLog.length % SESSIONS_PER_LEVEL === SESSIONS_PER_LEVEL - 1 && level() < 4 ? `Nyt niveau! 🎉 Niveau ${level() + 1}` : `Træning klaret – +${XP.home} ⭐`);
     if (a === "home-undo") act(() => { const i = S.homeLog.findIndex(x => x.date === d); if (i >= 0) { S.homeNext = S.homeLog[i].type; S.homeLog.splice(i, 1); } });
-    if (a === "run-undo") act(() => { const i = S.runLog.findIndex(x => x.date === d); if (i >= 0) { const r = S.runLog.splice(i, 1)[0]; if (r.feel !== "hard") S.runIdx = Math.max(0, S.runIdx - 1); } });
+    if (a === "run-undo") act(() => { const i = S.runLog.findIndex(x => x.date === d); if (i >= 0) { const r = S.runLog.splice(i, 1)[0]; if (r.feel !== "hard") S.runIdx = Math.max(0, S.runIdx - (r.feel === "too-easy" ? 2 : 1)); } });
     if (a === "export") { const u = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })); const l = document.createElement("a"); l.href = u; l.download = `move-backup-${d}.json`; l.click(); }
     if (a === "import") $("#imp").click();
     if (a === "push") enablePush("move", gh, S.settings.notify).then(() => { toast("Notifikationer slået til 🔔"); showPushState(); }).catch(e => toast(`Det lykkedes ikke: ${PUSH_DA[e.message] || e.message}`));
   });
   document.querySelectorAll("[data-run]").forEach(b => b.onclick = () => act(() => {
     const feel = b.dataset.run; S.runLog.push({ date: d, n: S.runIdx + 1, feel });
-    if (feel !== "hard") S.runIdx = Math.min(RUNS.length, S.runIdx + 1);
-  }, b.dataset.run === "hard" ? "Gemt. Næste gang: samme tur igen – sådan bliver den let." : `Løbetur klaret! +${XP.run} ⭐`));
+    if (feel !== "hard") S.runIdx = Math.min(RUNS.length, S.runIdx + (feel === "too-easy" ? 2 : 1));
+  }, b.dataset.run === "hard" ? "Gemt. Næste gang: samme tur igen – sådan bliver den let." : b.dataset.run === "too-easy" ? `Løbetur klaret – næste gang springer du en tur over 🚀 +${XP.run} ⭐` : `Løbetur klaret! +${XP.run} ⭐`));
   document.querySelectorAll("[data-slot]").forEach(i => i.onchange = () => act(() => D.slots[i.dataset.slot] = i.checked));
   document.querySelectorAll("[data-arms]").forEach(i => i.onchange = () => act(() => D.arms = i.checked, i.checked ? "Også arme! 💪" : null));
   document.querySelectorAll("[data-swap]").forEach(b => b.onclick = () => act(() => { const s = b.dataset.swap, L = level(); S.picks[`${s}:${L}`] = (pickFor(s, L) + 1) % 3; }));

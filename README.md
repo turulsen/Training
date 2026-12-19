@@ -6,6 +6,11 @@ Phone-first training site for a 15-week parental-leave block (Jan–Apr 2027): d
 - `app.js` – UI, logging (localStorage only), intervals.icu sync
 - `worker/proxy.js` – optional Cloudflare Worker if the browser blocks direct intervals.icu calls
 
+## Docs
+- [PLAN-GUIDE.md](PLAN-GUIDE.md) – how both plans are built, key numbers, how to review them, and how to update after barsel
+- [PROTOCOL.md](PROTOCOL.md) – features, bugs, CI, versions and releases
+- [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md)
+
 ## Setup
 1. GitHub: Settings → Pages → Deploy from branch `main`, folder `/`. Site: https://turulsen.github.io/training/
 2. On the phone: open the site → Share → Add to Home Screen.

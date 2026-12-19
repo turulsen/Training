@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Added
+- PLAN-GUIDE.md: how both plans are built, key numbers, review rules, and how to update after barsel
+### Changed
+- Barsel (plan review, back from a quiet autumn): clusters at max − 2 in weeks 1–2; new eccentric movements at half volume in week 1; one interval session a week until week 4; Saturday capped at 5 × 4 (progress by time above 169, not reps); 3 cluster rounds throughout so GO fits a 30-min nap; finishers only if the nap allows; KB rows as 1½ reps
+- Barsel: week 1 Sunday is an aerobic-threshold test (35 min at 135–138 bpm) to check the Z2 ceiling
+- Move: “Alt for let?” skips one run ahead; calf raises in the warm-up for barefoot-shoe running
 ### Changed
 - Barsel: evening core rotates (candlesticks, crunches, accordions, side/Copenhagen plank, reverse crunch + dead bug, hanging raises; Sunday off) with sets × reps
 - Barsel: baby-loaded leg work made hard enough to count (1½ split squats with tempo, hip thrusts to ~2 short of failure); Lower B finisher gets sliding leg curls for hamstring knee flexion
