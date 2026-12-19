@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Added
+- Barsel: shoe test for numb feet on run days – window lacing + heel lock → elastic laces → thinner socks → gaiter; one-tap result after each run, escalates after 2 numb runs, solved after 2 numb-free runs
 ### Changed
 - Barsel: intervals.icu export also runs when a new activity appears (not only once a day) and includes 10-s heart-rate/distance traces and intervals for runs from the last 7 days
 ### Added

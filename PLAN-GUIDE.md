@@ -113,6 +113,8 @@ When the leave ends, the constraint flips: fewer daytime windows, but longer ses
 
 ## 7. Open items
 
+- [ ] Numb feet after ~5 km (since age 19, any shoe; gone instantly with shoes off, loose laces help → shoe pressure on the top of the foot). Shoe test runs in the app on run days; if every step fails → sports physio.
+
 - [ ] Week 1 Sunday aerobic threshold test → decide Z2 ceiling (132 or ~138) and update `PLAN.zones` + intervals.icu + Garmin.
 - [ ] Replace the cluster openers in section 2 with the week-1 test results.
 - [ ] 2×16 kg kettlebells / rings / vest – buy or decide not to.

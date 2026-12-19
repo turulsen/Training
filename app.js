@@ -266,6 +266,26 @@ function streak() {
   return n;
 }
 
+// ---- Shoe test: numb feet after ~5 km (shoe pressure on the top of the foot) ----------------
+// One setup at a time, added on top of the previous one. 2 numb-free runs on a setup = solved;
+// 2 runs still numb (same or later) = add the next measure. After the last step: see a sports physio.
+const SHOE_STEPS = [
+  { t: "Window lacing + heel lock", how: "Skip the 1–2 eyelet pairs over the spot that presses (highest point of the instep), lace on above it. Heel lock (runner's loop) at the top eyelets so the heel stays put and stones stay out.", q: "window lacing heel lock running shoes" },
+  { t: "+ elastic laces with a lock", how: "Same lacing pattern, elastic laces – they give as the feet swell during the run.", q: "elastic lock laces running" },
+  { t: "+ thinner socks", how: "Thin running socks – thick socks take up more room once the feet swell.", q: "" },
+  { t: "+ short trail gaiter", how: "Only if loose lacing still lets stones in – the gaiter keeps them out regardless of lacing.", q: "trail running gaiter" },
+];
+function shoeState() {
+  let step = 0, ok = 0, bad = 0, solved = false;
+  const runs = Object.entries(S.days).filter(([, D]) => D.shoe && D.shoe.res).sort(([a], [b]) => a < b ? -1 : 1);
+  for (const [, D] of runs) {
+    if (solved || D.shoe.step !== step) continue;
+    if (D.shoe.res === "none") { ok++; bad = 0; if (ok >= 2) solved = true; }
+    else { bad++; ok = 0; if (bad >= 2) { step++; bad = 0; } }
+  }
+  return { step, solved, physio: step >= SHOE_STEPS.length, runs: runs.length };
+}
+
 function actsOn(dIso) { return S.cache.activities.filter(a => (a.start_date_local || "").slice(0, 10) === dIso); }
 function weekStart(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const wd = (x.getDay() + 6) % 7; return addDays(x, -wd); }
 function isRun(a) { return /run/i.test(a.type || ""); }
@@ -340,6 +360,24 @@ function viewToday(p) {
     h += `<div class="card"><label class="check"><input type="checkbox" data-cardio="${i}" ${D.cardio[i] ? "checked" : ""}>
       <div><h2 style="margin:0">${esc(c.title)}</h2><div class="muted small">${esc(c.rx)}</div></div></label></div>`;
   });
+
+  // Shoe test – on days with a run, until it's solved
+  const shoe = shoeState(), hasRun = p.cardio.some(c => c.kind === "run");
+  if (hasRun && !shoe.solved && S.settings.shoeTest !== false) {
+    const today = D.shoe, stepNow = today?.step ?? shoe.step;
+    if (shoe.physio && !today) h += `<div class="card notice"><h2>Shoe test</h2><div class="small">All lacing and sock steps tried and the numbness still comes back. Time for a sports physiotherapist – bring this: numb after ~5 km, gone instantly with shoes off, loose laces help.</div></div>`;
+    else {
+      const setup = SHOE_STEPS.slice(0, stepNow + 1);
+      h += `<div class="card"><div class="row between"><h2>Shoe test · numb feet</h2><span class="pill">step ${stepNow + 1}/${SHOE_STEPS.length}</span></div>
+        <div class="small" style="margin-top:4px"><b>Run in:</b> ${setup.map(x => esc(x.t)).join(" ")}</div>
+        <div class="muted small">${esc(SHOE_STEPS[stepNow].how)} ${SHOE_STEPS[stepNow].q ? `<a href="https://www.youtube.com/results?search_query=${encodeURIComponent(SHOE_STEPS[stepNow].q)}" target="_blank" rel="noopener">▶ how</a>` : ""}</div>
+        ${today ? `<div class="small" style="margin-top:8px">Logged: <b>${{ none: "no numbness", later: "numb, but later than usual", same: "numb as always" }[today.res]}</b>${today.km ? ` · from ~${today.km} km` : ""} <button class="ghost small" data-shoe="undo">undo</button></div>`
+          : `<div class="muted small" style="margin-top:8px">After the run – did your feet go numb?</div>
+          <div class="row wrap" style="margin-top:6px"><button data-shoe="none">No</button><button data-shoe="later">Later than usual</button><button data-shoe="same">Same as always</button>
+          <input type="number" inputmode="decimal" id="shoe-km" placeholder="from km" style="width:90px"></div>`}
+        <div class="muted small" style="margin-top:6px">2 numb-free runs = solved. 2 runs still numb = the next measure is added.</div></div>`;
+    }
+  }
 
   // Small sessions
   const behind = behindGroups(dIso, p);
@@ -503,6 +541,14 @@ function bind() {
   document.querySelectorAll("[data-cardio]").forEach(i => i.onchange = () => { D().cardio[i.dataset.cardio] = i.checked; save(); render(); });
   document.querySelectorAll("[data-small]").forEach(b => b.onclick = () => { const d = D(), k = b.dataset.small; d.small[k] = Math.max(0, (d.small[k] || 0) + +b.dataset.step); save(); render(); });
   document.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => { D().feel = +b.dataset.feel; save(); render(); });
+  document.querySelectorAll("[data-shoe]").forEach(b => b.onclick = () => {
+    const d = D(), v = b.dataset.shoe;
+    if (v === "undo") { delete d.shoe; save(); render(); return; }
+    const before = shoeState(), km = parseFloat(document.querySelector("#shoe-km")?.value);
+    d.shoe = { step: before.step, res: v, ...(isFinite(km) ? { km } : {}) };
+    save(); const after = shoeState(); render();
+    toast(after.solved ? "Looks solved – keep this setup 🎉" : after.step > before.step ? (after.physio ? "Every step tried – see a sports physio" : `Next run: add “${SHOE_STEPS[after.step].t.replace("+ ", "")}”`) : "Logged");
+  });
   document.querySelectorAll("[data-notes]").forEach(t => t.oninput = t.onchange = () => { D().notes = t.value; save(); });
   document.querySelectorAll("[data-kcal]").forEach(i => { const store = () => { D().kcal = i.value === "" ? null : +i.value; save(); const bar = i.closest(".card")?.querySelector(".bar > i"); if (bar) bar.style.width = Math.min(100, Math.round((+i.value || 0) / S.settings.kcalTarget * 100)) + "%"; }; i.oninput = i.onchange = store; });
   document.querySelectorAll("[data-set]").forEach(i => { const store = () => { const k = i.dataset.set; S.settings[k] = k === "kcalTarget" ? +i.value : i.value.trim(); save(); }; i.oninput = store; i.onchange = () => { store(); toast("Saved"); }; });
