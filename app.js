@@ -453,8 +453,9 @@ function viewSettings() {
     <label class="field"><span>GitHub token ("Barsel backup")</span><input type="password" data-ghtoken value="${esc(gh.token())}" autocomplete="off"></label>
     <div class="muted small mono" id="bk-status">${esc(backupStatusText())}</div></div>
   <div class="card"><h2>Notifications</h2>
-    <div class="muted small">07:00 today's plan · 12:30 a nudge if nothing is logged yet · 18:30 a nudge if the minimum day isn't met. Needs the backup token, and on iPhone the app opened from the Home Screen.</div>
-    <div class="row wrap" style="margin-top:8px"><button class="primary" data-action="push">Turn on notifications</button><span class="muted small mono" id="push-status"></span></div></div>
+    <div class="muted small">Needs the backup token, and on iPhone the app opened from the Home Screen. Times can be up to ~20 min late.</div>
+    <div class="row wrap" style="margin:8px 0"><button class="primary" data-action="push">Turn on notifications</button><span class="muted small mono" id="push-status"></span></div>
+    ${prefsRows(notifyPrefs("barsel", S.settings.notify), { morning: ["Today's plan", "every day"], midday: ["Nudge if nothing logged", "skipped once you've logged anything"], evening: ["Minimum-day nudge", "only if the minimum isn't met"] })}</div>
   <div class="card"><h2>Manual export</h2><div class="muted small">Not needed with the automatic backup – only for moving data by hand.</div>
     <div class="row wrap" style="margin-top:8px"><button data-action="export">Export JSON</button><label class="row"><button data-action="import">Import JSON</button><input type="file" accept="application/json" id="imp" hidden></label></div></div>
   <div class="muted small mono" style="text-align:center;padding:8px 0 16px">Barsel v${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</div>`;
@@ -480,7 +481,7 @@ function bind() {
   document.querySelectorAll("[data-action]").forEach(b => b.onclick = () => {
     const a = b.dataset.action;
     if (a === "sync") sync();
-    if (a === "push") enablePush("barsel", gh).then(() => { toast("Notifications on"); showPushState(); }).catch(e => toast(`Couldn't turn on: ${e.message}`));
+    if (a === "push") enablePush("barsel", gh, S.settings.notify).then(() => { toast("Notifications on"); showPushState(); }).catch(e => toast(`Couldn't turn on: ${e.message}`));
     if (a === "export") { const blob = new Blob([JSON.stringify({ ...S, settings: { ...S.settings, apiKey: "" } }, null, 1)], { type: "application/json" });
       const u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = `barsel-backup-${iso(new Date())}.json`; l.click(); URL.revokeObjectURL(u); }
     if (a === "import") $("#imp").click();
@@ -514,6 +515,7 @@ function bind() {
   }
   document.querySelectorAll("[data-ghtoken]").forEach(i => i.onchange = async () => { gh.setToken(i.value); toast("Token saved"); if (await gh.restoreIfEmpty()) return; gh.flush(); renderBackupStatus(); });
   showPushState();
+  bindPrefs("barsel", gh, () => S.settings.notify, v => { S.settings.notify = v; save(); }, ok => toast(ok ? "Notification settings saved" : "Saved – applies once notifications are on"));
   const imp = $("#imp"); if (imp) imp.onchange = async () => {
     try { const d = JSON.parse(await imp.files[0].text()); const key = S.settings.apiKey; S = { ...structuredClone(DEFAULTS), ...d }; S.settings.apiKey ||= key; save(); toast("Imported"); render(); }
     catch { toast("Not a valid backup file"); }

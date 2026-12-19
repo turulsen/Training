@@ -166,6 +166,9 @@ await backupRoundTrip({ app: "move", url: "/her/index.html", tokenSlot: "move:gh
   ok(await pg.isVisible("text=Løbetur 1 af 30"), "move: run marked done and kept after reload");
   for (const t of ["progress", "settings"]) await pg.click(`[data-tab=${t}]`);
   ok(/Move v\d+\.\d+\.\d+/.test(await pg.textContent("main")), "move: version shown in Indstillinger");
+  await pg.selectOption("[data-np='evening:time']", "20:00"); await pg.uncheck("[data-np='midday:on']");
+  const np = await pg.evaluate("JSON.stringify(S.settings.notify)");
+  ok(np.includes('"time":"20:00"') && np.includes('"midday":{"on":false'), `move: notification settings stored (${np})`);
   ok(pg.errors.length === 0, `move: no JS errors ${pg.errors.join(" | ")}`);
 }
 

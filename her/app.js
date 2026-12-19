@@ -186,8 +186,9 @@ function viewSettings() {
     <label class="field"><span>Backup-kode (fra Gergő)</span><input type="password" data-ghtoken value="${esc(gh.token())}" autocomplete="off"></label>
     <div class="muted small" id="bk-status">${esc(backupStatusText())}</div></div>
   <div class="card"><h2>Notifikationer</h2>
-    <div class="muted small">Kl. 7 dagens forslag · kl. 12.30 et lille skub på hverdage, hvis du ikke har bevæget dig endnu · kl. 18.30 hvis din streak er i fare. Kræver backup-koden.</div>
-    <div class="row wrap" style="margin-top:8px"><button class="primary" data-act="push">Slå notifikationer til</button><span class="muted small" id="push-status"></span></div></div>
+    <div class="muted small">Kræver backup-koden. Tidspunkterne kan være op til ca. 20 min forsinkede.</div>
+    <div class="row wrap" style="margin:8px 0"><button class="primary" data-act="push">Slå notifikationer til</button><span class="muted small" id="push-status"></span></div>
+    ${prefsRows(notifyPrefs("move", S.settings.notify), { morning: ["Dagens forslag", "hver dag"], midday: ["Kontor-snack-skub", "hverdage, kun hvis du ikke har bevæget dig"], evening: ["Streak-påmindelse", "kun hvis dagen ikke tæller endnu"] })}</div>
   <div class="card"><h2>Manuel eksport</h2><div class="muted small">Ikke nødvendig med automatisk backup.</div>
     <div class="row wrap" style="margin-top:8px"><button data-act="export">Eksportér</button><button data-act="import">Importér</button><input type="file" id="imp" accept="application/json" hidden></div></div>
   <div class="muted small" style="text-align:center;padding:8px 0 16px">Move v${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</div>`;
@@ -230,7 +231,7 @@ function bind() {
     if (a === "run-undo") act(() => { const i = S.runLog.findIndex(x => x.date === d); if (i >= 0) { const r = S.runLog.splice(i, 1)[0]; if (r.feel !== "hard") S.runIdx = Math.max(0, S.runIdx - 1); } });
     if (a === "export") { const u = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: "application/json" })); const l = document.createElement("a"); l.href = u; l.download = `move-backup-${d}.json`; l.click(); }
     if (a === "import") $("#imp").click();
-    if (a === "push") enablePush("move", gh).then(() => { toast("Notifikationer slået til 🔔"); showPushState(); }).catch(e => toast(`Det lykkedes ikke: ${PUSH_DA[e.message] || e.message}`));
+    if (a === "push") enablePush("move", gh, S.settings.notify).then(() => { toast("Notifikationer slået til 🔔"); showPushState(); }).catch(e => toast(`Det lykkedes ikke: ${PUSH_DA[e.message] || e.message}`));
   });
   document.querySelectorAll("[data-run]").forEach(b => b.onclick = () => act(() => {
     const feel = b.dataset.run; S.runLog.push({ date: d, n: S.runIdx + 1, feel });
@@ -245,6 +246,7 @@ function bind() {
   document.querySelectorAll("[data-runadj]").forEach(b => b.onclick = () => act(() => S.runIdx = Math.max(0, Math.min(RUNS.length - 1, S.runIdx + +b.dataset.runadj))));
   document.querySelectorAll("[data-ghtoken]").forEach(i => i.onchange = async () => { gh.setToken(i.value); toast("Gemt"); if (await gh.restoreIfEmpty()) return; gh.flush(); });
   showPushState();
+  bindPrefs("move", gh, () => S.settings.notify, v => { S.settings.notify = v; save(); }, ok => toast(ok ? "Gemt 🔔" : "Gemt – gælder når notifikationer er slået til"));
   const imp = $("#imp"); if (imp) imp.onchange = async () => { try { S = { ...structuredClone(DEFAULTS), ...JSON.parse(await imp.files[0].text()) }; save(); render(); toast("Importeret"); } catch { toast("Ikke en gyldig backup"); } };
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
