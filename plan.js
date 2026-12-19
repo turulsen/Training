@@ -13,20 +13,24 @@ function weekParams(w) {
   const base = { rounds: 3, mainRounds: 3, tempo: "3 s down", finisher: true, test: false, deload: false };
   const Z2 = { 1: 20, 2: 25, 3: 25, 4: 30, 5: 25, 6: 30, 7: 35, 8: 35, 9: 40, 10: 30, 11: 40, 12: 45, 13: 45, 14: 45, 15: 30 };
   const LONG = { 1: 35, 2: 40, 3: 45, 4: 50, 5: 40, 6: 55, 7: 60, 8: 65, 9: 70, 10: 55, 11: 75, 12: 80, 13: 85, 14: 90, 15: 60 };
-  const run = { z2: Z2[w] ?? 30, long: LONG[w] ?? 60 };
+  // Wednesday = threshold intervals with the stroller from week 4 (steady 155–165 bpm suits a stroller; the 2026 5K showed
+  // threshold endurance, not VO2max, is the limiter). Saturday stays VO2max, solo.
+  const WED = { 4: "3 × 6 min", 5: "2 × 6 min", 6: "3 × 8 min", 7: "3 × 8 min", 8: "3 × 10 min", 9: "3 × 10 min",
+    10: "2 × 8 min", 11: "4 × 8 min", 12: "3 × 12 min", 13: "2 × 15 min", 14: "2 × 15 min" };
+  const run = { z2: Z2[w] ?? 30, long: LONG[w] ?? 60, wed: WED[w] ?? null };
   // Weeks 1–2 back from a low-activity autumn: clusters 2 reps short of max, one interval session a week (Saturday) until week 4.
   if (w === 1) return { ...base, ...run, phase: "Test + intro", rounds: 2, mainRounds: 2, test: true, finisher: false, rir: true,
-    wed: null, sat: "5 km time trial", pull: 4, push: 20 };
-  if (w <= 4) return { ...base, ...run, phase: "Build", rir: w === 2, wed: w <= 3 ? null : "6 × 2 min", sat: "4 × 4 min", pull: 5, push: 25 };
+    sat: "5 km time trial", pull: 4, push: 20 };
+  if (w <= 4) return { ...base, ...run, phase: "Build", rir: w === 2, sat: "4 × 4 min", pull: 5, push: 25 };
   if (w === 5 || w === 10) return { ...base, ...run, phase: "Deload", rounds: 2, mainRounds: 2, finisher: false, deload: true,
-    wed: "4 × 2 min", sat: "3 × 4 min", pull: 4, push: 20 };
+    sat: "3 × 4 min", pull: 4, push: 20 };
   // Progress by tempo, pauses and intensity – not more cluster rounds (GO must fit a 30-min nap).
   if (w <= 9) return { ...base, ...run, phase: "Load", tempo: "4 s down, 1 s pause",
-    wed: "5 × 3 min", sat: "5 × 4 min", pull: 6, push: 30 };
+    sat: "5 × 4 min", pull: 6, push: 30 };
   if (w <= 14) return { ...base, ...run, phase: "Peak", tempo: "4 s down, 2 s pause",
-    wed: "6 × 3 min", sat: "5 × 4 min, faster", pull: 7, push: 30 };
+    sat: "5 × 4 min, faster", pull: 7, push: 30 };
   return { ...base, ...run, phase: "Retest", rounds: 2, mainRounds: 2, finisher: false, test: true,
-    wed: null, sat: "5 km time trial", pull: 4, push: 20 };
+    sat: "5 km time trial", pull: 4, push: 20 };
 }
 
 // ---- Equipment-aware exercise picker ---------------------------------------
@@ -150,8 +154,8 @@ function cardio(kind, w) {
     case "z2": return { title: `Z2 stroller run · ${p.z2} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}. Expect 6:30–7:00/km or slower with the stroller – judge by HR, never by pace. Save it as a non-"Run" activity so Garmin VO2max isn't dragged down.` };
     case "walk": return { title: "Walk · 45–90 min", rx: `Stroller or carrier, Z1–Z2 (<${z.z2[1]}). Carrier = walking only, no running or bouncing. Most of the daily kcal comes from this.` };
     case "wedIntervals": return p.wed
-      ? { title: `VO2max intervals, stroller · ${p.wed}`, rx: `10 min Z2 warm-up on the flat Brabrand Sø path → ${p.wed} at HR > ${z.z5}. ${gate} 5–10 min cool-down. Save as a non-"Run" activity.` }
-      : { title: `Easy Z2 · ${p.z2} min`, rx: `${w === 1 ? "Test week – keep the legs fresh for Saturday's 5 km." : w <= 3 ? "One interval session a week until week 4 (Saturday) – back from a quiet autumn." : "Retest week – keep the legs fresh for Saturday's 5 km."} HR ${z.z2[0]}–${z.z2[1]}.` };
+      ? { title: `Threshold intervals, stroller · ${p.wed}`, rx: `10 min Z2 warm-up on a flat loop (Brabrand Sø) → ${p.wed} at HR 155–165: comfortably hard, a few words possible, steady pace. 2 min easy jog between – not HR-gated, this isn't VO2max work. Don't chase the HR above 165. Wrist strap on, switch pushing hand every few minutes. 5–10 min cool-down. Save as a non-"Run" activity. Icy paths → move it or run it solo.` }
+      : { title: `Easy Z2 · ${p.z2} min`, rx: `${w === 1 ? "Test week – keep the legs fresh for Saturday's 5 km." : w <= 3 ? "One quality session a week until week 4 (Saturday) – back from a quiet autumn." : "Retest week – keep the legs fresh for Saturday's 5 km."} HR ${z.z2[0]}–${z.z2[1]}.` };
     case "satIntervals": return p.sat.includes("trial")
       ? { title: `Solo ${p.sat}`, rx: "No stroller. 10 min easy + 3 strides → all-out 5 km, last 400 m flat out (checks max HR). Log time on the Tests tab. Save as Run – this one feeds Garmin VO2max." }
       : { title: `VO2max intervals, solo · ${p.sat}`, rx: `No stroller, wife at home. 10–15 min Z2 → ${p.sat} at HR > ${z.z5} (${w >= 11 ? "reach it within 90 s and hold it – more time above 169 per rep is the progression, not more reps" : "aim to reach it by minute 2"}). ${gate} Save as Run – this is the run Garmin should estimate VO2max from.` };
