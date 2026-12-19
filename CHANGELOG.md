@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Changed
+- Barsel: small sessions rotate daily and complement the day's GO session (no push on the push day, no pull on the pull day, no extra legs on lower days or before the long run); reps progress by phase
+- Both: notifications switched on (public VAPID key added)
 ### Added
 - Both: notification settings – switch each message on/off and pick its time (30-min steps)
 ### Added

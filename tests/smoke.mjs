@@ -38,7 +38,7 @@ async function page() {
   ok(await pg.isVisible("text=GO · Lower A"), "barsel: Monday shows Lower A");
   await pg.fill("[data-go=squat][data-i='0']", "18");   // no blur: must still be saved
   await pg.fill("[data-notes]", "slept badly");
-  await pg.click("[data-small=pullReps][data-step='5']");
+  await pg.click("[data-small=pullReps]:not([data-step^=\'-\'])");
   await pg.click("[data-tab=settings]"); await pg.fill("[data-set=apiKey]", "test-key"); await pg.click("[data-tab=today]");
   await pg.reload();
   ok(await pg.inputValue("[data-go=squat][data-i='0']") === "18", "barsel: logged reps survive reload (typed, never blurred)");
@@ -49,7 +49,7 @@ async function page() {
   await pg.click("[data-tab=today]"); await pg.fill("#bx-q", "kb swing");
   ok(await pg.locator("[data-bxpick]").count() > 0, "barsel: exercise search finds kb swing");
   ok((await pg.textContent("main")).includes("not yet"), "barsel: minimum day not met with one set");
-  await pg.click("[data-small=pullReps][data-step='5']");
+  await pg.click("[data-small=pullReps]:not([data-step^=\'-\'])");
   await pg.locator("[data-cardio]").last().check();
   ok((await pg.textContent("main")).includes("MET") && (await pg.textContent("#hdr-week")).includes("🔥 1"), "barsel: 2 sets + walk = minimum day met, streak 1");
   await pg.click("[data-tab=settings]");
@@ -64,7 +64,7 @@ async function page() {
   await pg.addInitScript(`localStorage.setItem('barsel:v1', JSON.stringify({settings:{start:'2027-02-01'}, days:{'2027-01-08':{go:{},small:{pushReps:100},cardio:{},bonus:[{n:'Pistol squat',g:'legs',sets:3,reps:10}]}}}))`);
   await pg.goto(`${base}/index.html`);
   const b = await pg.evaluate("balance('2027-01-12')");
-  ok(b.push.done === 5, `barsel: pre-start push-ups count, 100 reps = 5 sets, not capped (got ${b.push.done})`);
+  ok(b.push.done === 12, `barsel: pre-start push-ups count, 100 reps of the day's 8-rep variation = 12 sets, not capped at 5 (got ${b.push.done})`);
   ok(b.legs.bonus === 3, `barsel: pre-start bonus pistols count in legs (got ${b.legs.bonus})`);
   await pg.click("[data-tab=week]");
   ok((await pg.textContent("main")).includes("+ 3 bonus"), "barsel: Week tab shows the bonus sets");
@@ -78,10 +78,11 @@ async function page() {
   const d = await pg.evaluate("JSON.stringify([S.days['2027-01-09'].small, S.days['2027-01-07'].small])");
   ok(d === '[{"legSplit":2,"legThrust":2},{"mobility":1}]', `barsel: old legs counter migrated per day type (${d})`);
   await pg.click("[data-nav='1']");   // Tue 12 Jan, upper day → legs superset shown
-  await pg.click("[data-small=legSplit][data-step='1']");
+  await pg.click("[data-small=legSplit]:not([data-step^='-'])");
   const b = await pg.evaluate("JSON.stringify(S.days['2027-01-12'].small)");
-  ok(b === '{"legSplit":1}', `barsel: split squat logged without hip thrust (${b})`);
-  ok(await pg.isVisible("text=Legs with the baby · superset, 3 rounds"), "barsel: superset header shown");
+  ok(b === '{"legSplit":5}', `barsel: legs exercise logged without the hinge one (${b})`);
+  ok(await pg.isVisible("text=Legs + glutes · superset, 3 rounds"), "barsel: superset header shown");
+  ok(await pg.isVisible("text=Pistol squat to box") && !(await pg.isVisible("text=Pike push-ups")), "barsel: Tuesday rotation – pistols, no push (push GO day)");
   ok(pg.errors.length === 0, `barsel: no JS errors in superset test ${pg.errors.join(" | ")}`);
 }
 
@@ -91,9 +92,9 @@ async function page() {
   await pg.goto(`${base}/index.html`);
   await pg.evaluate("localStorage.clear(); localStorage.setItem('barsel:v1', JSON.stringify({settings:{start:'2027-01-04'}, days:{}, cache:{wellness:[],activities:[{name:'x'.repeat(2500000)}],fetchedAt:'2026-12-18'}}))");
   await pg.reload();
-  await pg.click("[data-small=pullReps][data-step='5']");
+  await pg.click("[data-small=pullReps]:not([data-step^=\'-\'])");
   await pg.reload();
-  ok((await pg.locator("text=5/25").count()) > 0, "barsel: daily progress saved even when storage was full");
+  ok(await pg.evaluate("(S.days['2027-01-11']?.small?.pullReps || 0) > 0"), "barsel: daily progress saved even when storage was full");
 }
 
 // ---- Barsel: day rollover + auto-sync (mocked intervals.icu) ----
@@ -146,7 +147,7 @@ async function backupRoundTrip({ app, url, tokenSlot, file, act, check }) {
   await ctx.close();
 }
 await backupRoundTrip({ app: "barsel", url: "/index.html", tokenSlot: "barsel:ghtoken", file: "barsel.json",
-  act: async pg => { await pg.evaluate("localStorage.setItem('barsel:apikey','secret-key')"); await pg.click("[data-small=pullReps][data-step='5']"); await pg.fill("[data-notes]", "backup me"); },
+  act: async pg => { await pg.evaluate("localStorage.setItem('barsel:apikey','secret-key')"); await pg.click("[data-small=pullReps]:not([data-step^=\'-\'])"); await pg.fill("[data-notes]", "backup me"); },
   check: async pg => await pg.inputValue("[data-notes]") === "backup me" });
 await backupRoundTrip({ app: "move", url: "/her/index.html", tokenSlot: "move:ghtoken", file: "move.json",
   act: async pg => { await pg.click("[data-act=snack]"); await pg.click("[data-run='easy']"); },

@@ -1,7 +1,7 @@
 // Push subscription shared by both apps. The subscription is stored in the private repo via the backup token,
 // where the scheduled sender (training-data/.github/workflows/notify.yml) picks it up.
 // VAPID_PUBLIC is the public half of the sending key pair; the private half lives only as a GitHub Actions secret.
-const VAPID_PUBLIC = "";
+const VAPID_PUBLIC = "BEIwQjCFI2SF0J25SdSL4Y9Yc9ljNnv8RLKWAzOsXX0iFGJgprG5uOsqsRkKcyUhEuviK_8t2ZS0SvWC4ISokZQ";
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 function b64ToBytes(s) { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); }
