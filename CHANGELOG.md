@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Changed
+- Barsel: intervals.icu export also runs when a new activity appears (not only once a day) and includes 10-s heart-rate/distance traces and intervals for runs from the last 7 days
 ### Added
 - PLAN-GUIDE.md: how both plans are built, key numbers, review rules, and how to update after barsel
 ### Changed
