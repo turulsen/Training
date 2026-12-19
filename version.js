@@ -1,2 +1,2 @@
 const APP_VERSION = "1.0.0";
-const APP_BUILD = "2da8923";
+const APP_BUILD = "00680b0";
