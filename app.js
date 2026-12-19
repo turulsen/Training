@@ -101,7 +101,8 @@ const hasData = d => !!d && (d.goDone || Object.values(d.items || {}).some(Boole
   || Object.values(d.small || {}).some(Boolean) || Object.values(d.cardio || {}).some(Boolean) || d.feel || d.kcal || d.notes || (d.bonus || []).length || Object.values(d.sore || {}).some(Boolean));
 const gh = GHBackup({
   path: "barsel.json", tokenSlot: "barsel:ghtoken", label: "Barsel",
-  snapshot: () => { const { apiKey, ...settings } = S.settings; return { ...S, settings, cache: undefined }; },
+  snapshot: () => { const { apiKey, ...settings } = S.settings; const since = iso(addDays(new Date(), -2));
+    return { ...S, settings, cache: undefined, recentActs: (S.cache.activities || []).filter(a => (a.start_date_local || "") >= since).map(a => pick(a, ["type", "start_date_local", "moving_time"])) }; },
   restore: data => { const key = S.settings.apiKey; S = migrate({ ...structuredClone(DEFAULTS), ...data, cache: S.cache, settings: { ...DEFAULTS.settings, ...data.settings, apiKey: key } }); save(); render(); toast("Your logs were restored from the backup"); },
   hasLocalData: () => Object.values(S.days).some(hasData) || Object.values(S.tests.w1 || {}).some(v => v !== "" && v != null),
   onChange: () => { if (tab === "settings") renderBackupStatus(); },
@@ -111,6 +112,11 @@ function backupStatusText() {
   if (!gh.token()) return "Not set up – paste the token below.";
   if (m.error) return `Last attempt failed: ${m.error}. It retries automatically.`;
   return m.at ? `Last backup: ${new Date(m.at).toLocaleString("en-GB")}` : "Waiting for the first change to back up.";
+}
+async function showPushState() {
+  const el = document.querySelector("#push-status"); if (!el) return;
+  const st = await pushState();
+  el.textContent = { on: "On ✓", off: "Off", denied: "Blocked in phone settings", unsupported: "Not supported here", "not-ready": "Coming soon" }[st] || st;
 }
 function renderBackupStatus() { const el = document.querySelector("#bk-status"); if (el) el.textContent = backupStatusText(); }
 
@@ -446,6 +452,9 @@ function viewSettings() {
     <div class="muted small">Your logs are saved to your private GitHub repo (training-data/barsel.json) about 30 s after each change and when you leave the app. On a new or wiped phone, paste the token and everything comes back by itself.</div>
     <label class="field"><span>GitHub token ("Barsel backup")</span><input type="password" data-ghtoken value="${esc(gh.token())}" autocomplete="off"></label>
     <div class="muted small mono" id="bk-status">${esc(backupStatusText())}</div></div>
+  <div class="card"><h2>Notifications</h2>
+    <div class="muted small">07:00 today's plan · 12:30 a nudge if nothing is logged yet · 18:30 a nudge if the minimum day isn't met. Needs the backup token, and on iPhone the app opened from the Home Screen.</div>
+    <div class="row wrap" style="margin-top:8px"><button class="primary" data-action="push">Turn on notifications</button><span class="muted small mono" id="push-status"></span></div></div>
   <div class="card"><h2>Manual export</h2><div class="muted small">Not needed with the automatic backup – only for moving data by hand.</div>
     <div class="row wrap" style="margin-top:8px"><button data-action="export">Export JSON</button><label class="row"><button data-action="import">Import JSON</button><input type="file" accept="application/json" id="imp" hidden></label></div></div>
   <div class="muted small mono" style="text-align:center;padding:8px 0 16px">Barsel v${typeof APP_VERSION !== "undefined" ? APP_VERSION : "?"}</div>`;
@@ -471,6 +480,7 @@ function bind() {
   document.querySelectorAll("[data-action]").forEach(b => b.onclick = () => {
     const a = b.dataset.action;
     if (a === "sync") sync();
+    if (a === "push") enablePush("barsel", gh).then(() => { toast("Notifications on"); showPushState(); }).catch(e => toast(`Couldn't turn on: ${e.message}`));
     if (a === "export") { const blob = new Blob([JSON.stringify({ ...S, settings: { ...S.settings, apiKey: "" } }, null, 1)], { type: "application/json" });
       const u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = `barsel-backup-${iso(new Date())}.json`; l.click(); URL.revokeObjectURL(u); }
     if (a === "import") $("#imp").click();
@@ -503,6 +513,7 @@ function bind() {
     };
   }
   document.querySelectorAll("[data-ghtoken]").forEach(i => i.onchange = async () => { gh.setToken(i.value); toast("Token saved"); if (await gh.restoreIfEmpty()) return; gh.flush(); renderBackupStatus(); });
+  showPushState();
   const imp = $("#imp"); if (imp) imp.onchange = async () => {
     try { const d = JSON.parse(await imp.files[0].text()); const key = S.settings.apiKey; S = { ...structuredClone(DEFAULTS), ...d }; S.settings.apiKey ||= key; save(); toast("Imported"); render(); }
     catch { toast("Not a valid backup file"); }
