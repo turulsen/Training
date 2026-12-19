@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Fixed
+- Both: phones kept running old app files after an update – every push now gets a unique build stamp, and the apps reload onto a newer build by themselves
 ### Changed
 - Barsel: “Legs with the baby” is now a superset with two counters (split squat → legs, hip thrust → hinge); old combined logs are migrated
 ### Fixed

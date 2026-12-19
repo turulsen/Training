@@ -16,10 +16,7 @@ const m = log.match(/## \[Unreleased\]\n([\s\S]*?)(?=\n## \[|$)/);
 if (!m || !m[1].trim()) { console.error("CHANGELOG has nothing under [Unreleased]."); process.exit(1); }
 log = log.replace(/## \[Unreleased\]\n[\s\S]*?(?=\n## \[|$)/, `## [Unreleased]\n\n## [${v}] – ${date}\n${m[1].trimEnd()}\n`);
 writeFileSync("CHANGELOG.md", log);
-writeFileSync("version.js", `const APP_VERSION = "${v}";\n`);
-for (const f of ["index.html", "her/index.html"]) {
-  writeFileSync(f, readFileSync(f, "utf8").replace(/\.(js|css)(\?v=[\d.]+)?"/g, `.$1?v=${v}"`));
-}
+writeFileSync("version.js", readFileSync("version.js", "utf8").replace(/APP_VERSION = "[^"]+"/, `APP_VERSION = "${v}"`));
 execSync("npm test", { stdio: "inherit" });
 sh(`git add -A && git commit -m "Release v${v}" && git tag -a v${v} -m "v${v}"`);
 console.log(`\nReleased v${v}. Push with:\n  git push origin main --follow-tags`);

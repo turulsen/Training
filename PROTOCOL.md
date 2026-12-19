@@ -52,7 +52,9 @@ One version for the whole repo, shown at the bottom of Setup / Indstillinger in 
 npm run release -- patch      # or minor / major
 git push origin main --follow-tags
 ```
-The script refuses to run with uncommitted changes or an empty [Unreleased] section. It bumps `version.js`, moves [Unreleased] into the new version with today's date, adds `?v=x.y.z` to every script and stylesheet URL (so phones load the new files instead of cached ones), runs `npm test`, commits `Release vX.Y.Z` and tags it.
+The script refuses to run with uncommitted changes or an empty [Unreleased] section. It bumps `version.js`, moves [Unreleased] into the new version with today's date, runs `npm test`, commits `Release vX.Y.Z` and tags it.
+
+**Cache busting is automatic, not part of releases:** on every push to `main`, `.github/workflows/bust.yml` stamps the commit id into `version.js` (`APP_BUILD`) and into every script/stylesheet URL (`?v=<sha>`). Both apps check `version.js` when opened or brought back to the screen and reload onto a newer build by themselves.
 
 No local git (phone, web, or a session that can't push tags)? Create the release on GitHub instead – Releases → Draft a new release → new tag `vX.Y.Z` on `main` – after bumping `version.js` and the CHANGELOG in a normal commit.
 
