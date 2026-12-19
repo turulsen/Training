@@ -1,0 +1,20 @@
+name: Cache bust
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["*.md", "tests/**", ".github/**"]
+permissions:
+  contents: write
+jobs:
+  bust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/bust.mjs "$(echo $GITHUB_SHA | cut -c1-7)"
+      - name: Commit build stamp
+        run: |
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -am "Build stamp ${GITHUB_SHA::7} [skip ci]"
+          git push

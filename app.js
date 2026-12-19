@@ -530,3 +530,15 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pageshow", onReturn);
 setInterval(() => { if (!document.hidden) onReturn(); }, 60000);
 onReturn();
+
+// Self-update: if a newer build is deployed, reload onto it (fresh URL, so no stale HTML from the cache).
+async function checkForUpdate(versionUrl) {
+  try {
+    if (typeof APP_BUILD === "undefined" || APP_BUILD === "dev") return;
+    const t = await (await fetch(`${versionUrl}?t=${Date.now()}`, { cache: "no-store" })).text();
+    const latest = (t.match(/APP_BUILD = "([^"]+)"/) || [])[1];
+    if (latest && latest !== APP_BUILD) { try { save(); } catch {} location.replace(location.pathname + "?b=" + latest); }
+  } catch {}
+}
+checkForUpdate("version.js");
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate("version.js"); });
