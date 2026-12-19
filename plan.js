@@ -152,13 +152,13 @@ function cardio(kind, w) {
     case "satIntervals": return p.sat.includes("trial")
       ? { title: `Solo ${p.sat}`, rx: "No stroller. 10 min easy + 3 strides → all-out 5 km, last 400 m flat out (checks max HR). Log time on the Tests tab. Save as Run – this one feeds Garmin VO2max." }
       : { title: `VO2max intervals, solo · ${p.sat}`, rx: `No stroller, wife at home. 10–15 min Z2 → ${p.sat} at HR > ${z.z5} (aim to reach it by minute 2). ${gate} Save as Run – this is the run Garmin should estimate VO2max from.` };
-    case "long": return { title: `Long Z2 run · ${p.long} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}, stroller or solo. Counts for the km competition. If HR drifts above ${z.z2[1]}, walk 1 min.` };
+    case "long": return { title: `${p.long >= 60 ? "Long Z2 run" : "Sunday Z2 run"} · ${p.long} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}, stroller or solo. Counts for the km competition. If HR drifts above ${z.z2[1]}, walk 1 min.` };
   }
 }
 
 // ---- Small sessions (baby awake) ------------------------------------------
 // Rotates daily so small sessions complement the day's GO session instead of repeating it:
-// no push on the push GO day, no pull on the pull GO day, no extra legs on lower days or before the long run.
+// no push on the push GO day, no pull on the pull GO day, no extra legs on lower days or before the Sunday run.
 // Reps per tier: [build/deload/test, load (wk 6–9), peak (wk 11–14)]. Straight sets, stop 2–3 reps short of failure.
 const ROT = {
   chin:     { t: "Chin-ups", rx: "Underhand grip, full hang at the bottom.", r: [4, 5, 6], sets: 5 },
@@ -179,7 +179,7 @@ const ROT = {
   calf:     { t: "Single-leg calf raises", rx: "Per leg, on a step, full stretch. Running durability.", r: [15, 20, 20], sets: 3 },
   thrustB:  { t: "Hip thrust with him on your hips", rx: "Squeeze 2 s at the top.", r: [15, 15, 20], sets: 3 },
   slbridge: { t: "Single-leg glute bridge", rx: "Per leg, shoulders on the floor.", r: [10, 12, 12], sets: 3 },
-  nordic:   { t: "Nordic curl negatives", rx: "After the long run. Feet under the sofa, 4–5 s down, push back up.", r: [3, 4, 5], sets: 3 },
+  nordic:   { t: "Nordic curl negatives", rx: "After the Sunday run. Feet under the sofa, 4–5 s down, push back up.", r: [3, 4, 5], sets: 3 },
 };
 // JS getDay(): 0 Sun … 6 Sat
 const SMALL_ROTATION = {
@@ -205,7 +205,7 @@ function smallSessions(dayType, w, weekday) {
   if (rot.push) out.push(item("pushReps", "push", rot.push));
   if (lower) out.push({ key: "mobility", mg: [], title: "Mobility instead of legs", rx: "Couch stretch, 90/90 hips, deep squat hold – 5 min. Legs got their work in GO.", target: 1, step: 1 });
   else {
-    const g = weekday === 0 ? "After the long run" : "Legs + glutes · superset, 3 rounds";
+    const g = weekday === 0 ? "After the Sunday run" : "Legs + glutes · superset, 3 rounds";
     if (rot.legs) out.push(item("legSplit", "legs", rot.legs, g));
     if (rot.hinge) out.push(item("legThrust", "hinge", rot.hinge, g));
   }

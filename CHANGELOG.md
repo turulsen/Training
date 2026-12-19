@@ -5,6 +5,8 @@ Add new entries under **[Unreleased]**; `npm run release` moves them to the new 
 
 ## [Unreleased]
 ### Changed
+- Barsel: Sunday run is called "Sunday Z2 run" until it reaches 60 min (week 6); only then "Long Z2 run"
+### Changed
 - Barsel: small sessions rotate daily and complement the day's GO session (no push on the push day, no pull on the pull day, no extra legs on lower days or before the long run); reps progress by phase
 - Both: notifications switched on (public VAPID key added)
 ### Added
