@@ -101,6 +101,20 @@ async function page() {
   ok(!r.sunCore && /Candlesticks/.test(r.monCore || ""), "barsel: core rotation – candlesticks Monday, Sunday off");
 }
 
+// ---- Barsel: shoe test escalates after 2 numb runs, solves after 2 numb-free runs ----
+{
+  const pg = await page();
+  await pg.goto(`${base}/index.html`);   // Mon 11 Jan: Z2 run day
+  await pg.click("[data-shoe='same']"); await pg.click("[data-nav='-1']"); await pg.click("[data-nav='1']");
+  const s1 = await pg.evaluate("shoeState().step");
+  await pg.evaluate("S.days['2027-01-10'] = { go:{}, small:{}, cardio:{}, shoe:{ step:0, res:'later' } }; save();");
+  const s2 = await pg.evaluate("shoeState().step");
+  await pg.evaluate("S.days['2027-01-12'] = { go:{}, small:{}, cardio:{}, shoe:{ step:1, res:'none' } }; S.days['2027-01-13'] = { go:{}, small:{}, cardio:{}, shoe:{ step:1, res:'none' } }; save();");
+  const s3 = await pg.evaluate("shoeState().solved");
+  ok(s1 === 0 && s2 === 1 && s3 === true, `barsel: shoe test steps (${s1}, ${s2}, ${s3})`);
+  ok(pg.errors.length === 0, `barsel: no JS errors in shoe test ${pg.errors.join(" | ")}`);
+}
+
 // ---- Barsel: storage nearly full from an old oversized cache ----
 {
   const pg = await page();
