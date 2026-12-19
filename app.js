@@ -73,11 +73,11 @@ function lastFor(key, beforeIso) {
 }
 
 // ---- intervals.icu ---------------------------------------------------------
-async function api(path, method = "GET", body) {
+async function api(path, method = "GET", body, { root = false } = {}) {
   const { apiKey, proxy, athleteId } = S.settings;
   if (!apiKey) throw new Error("Add your intervals.icu API key under Setup.");
   const base = (proxy || "https://intervals.icu").replace(/\/$/, "");
-  const res = await fetch(`${base}/api/v1/athlete/${encodeURIComponent(athleteId || "0")}${path}`,
+  const res = await fetch(root ? `${base}/api/v1${path}` : `${base}/api/v1/athlete/${encodeURIComponent(athleteId || "0")}${path}`,
     { method, headers: { Authorization: "Basic " + btoa("API_KEY:" + apiKey), Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new Error(`intervals.icu answered ${res.status}`);
@@ -130,19 +130,42 @@ function renderBackupStatus() { const el = document.querySelector("#bk-status");
 const EXPORT_ACT = ["id", "name", "type", "start_date_local", "distance", "moving_time", "elapsed_time", "average_speed", "average_heartrate", "max_heartrate",
   "average_cadence", "total_elevation_gain", "calories", "icu_training_load", "icu_hr_zone_times", "icu_intensity", "trimp"];
 const EXPORT_WELL = ["id", "hrv", "restingHR", "sleepSecs", "sleepScore", "vo2max", "weight", "ctl", "atl", "rampRate", "steps"];
+// Re-exports once a day, and again whenever a new activity shows up after the last export.
+// Recent runs (last 7 days) also get their heart-rate / distance trace, downsampled to 10 s, for test and pacing analysis.
+async function runDetail(id) {
+  const out = {};
+  try {
+    const st = await api(`/activity/${encodeURIComponent(id)}/streams.json?types=time,heartrate,distance`, "GET", null, { root: true });
+    const by = Object.fromEntries((Array.isArray(st) ? st : []).map(x => [x.type, x.data]));
+    if (by.time && by.heartrate) {
+      const T = [], H = [], Dd = [];
+      let next = 0;
+      by.time.forEach((t, i) => { if (t >= next) { T.push(t); H.push(by.heartrate[i]); Dd.push(by.distance ? Math.round(by.distance[i]) : null); next = t + 10; } });
+      out.stream = { t: T, hr: H, d: Dd };
+    }
+  } catch (e) { out.streamError = e.message; }
+  try {
+    const a = await api(`/activity/${encodeURIComponent(id)}?intervals=true`, "GET", null, { root: true });
+    out.laps = (a.icu_intervals || []).map(x => pick(x, ["type", "label", "distance", "moving_time", "average_heartrate", "max_heartrate", "average_speed", "start_index", "end_index"]));
+  } catch (e) { out.lapsError = e.message; }
+  return out;
+}
 async function exportIntervals() {
   if (!gh.token() || !S.settings.apiKey) return;
   const today = iso(new Date());
-  if (S.exportedOn === today) return;
+  const newestSynced = (S.cache.activities || []).reduce((m, a) => (a.start_date_local || "") > m ? a.start_date_local : m, "");
+  if (S.exportedOn === today && newestSynced <= (S.exportedThrough || "")) return;
   try {
     const newest = today, oldest = iso(addDays(new Date(), -365));
     const [acts, well] = await Promise.all([
       api(`/activities?oldest=${oldest}&newest=${newest}&fields=${EXPORT_ACT.join(",")}`),
       api(`/wellness?oldest=${oldest}&newest=${newest}`),
     ]);
+    const since = iso(addDays(new Date(), -7)), details = {};
+    for (const a of acts.filter(a => /run/i.test(a.type || "") && (a.start_date_local || "") >= since).slice(0, 8)) details[a.id] = await runDetail(a.id);
     const ok = await gh.putFile("intervals.json", { exportedAt: new Date().toISOString(), from: oldest, to: newest,
-      activities: acts.map(a => pick(a, EXPORT_ACT)), wellness: well.map(w => pick(w, EXPORT_WELL)) }, `intervals.icu export ${today}`);
-    if (ok) { S.exportedOn = today; save(); }
+      activities: acts.map(a => pick(a, EXPORT_ACT)), wellness: well.map(w => pick(w, EXPORT_WELL)), details }, `intervals.icu export ${today}`);
+    if (ok) { S.exportedOn = today; S.exportedThrough = newestSynced; save(); }
   } catch (e) { console.error("export failed", e); }
 }
 
