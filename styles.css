@@ -78,3 +78,4 @@ details > summary::-webkit-details-marker { display: none; }
 input[type=search] { background: #0c0e10; border: 1px solid var(--line); border-radius: 8px; padding: 10px; width: 100%; }
 .notice b { color: var(--warn); font-weight: 600; }
 #bx-form .inputs input { width: 62px; }
+.ex.in-group { padding-left: 10px; border-left: 2px solid #2f4a41; border-top: 0; }

@@ -9,8 +9,21 @@ let S = load();
 let tab = "today";
 let viewDate = new Date();
 
+// Migrations for stored data shapes. Each runs once per day entry and is safe to repeat.
+function migrate(st) {
+  for (const [dIso, D] of Object.entries(st.days || {})) {
+    // v1.1: the combined "legSets" small session became two counters (split squat / hip thrust) or "mobility" on lower days
+    if (D.small && D.small.legSets != null) {
+      const lower = /^lower/.test(dayPlan(new Date(dIso + "T12:00:00"), st.settings.start, st.settings.eq).goType || "");
+      if (lower) D.small.mobility ??= D.small.legSets;
+      else { D.small.legSplit ??= D.small.legSets; D.small.legThrust ??= D.small.legSets; }
+      delete D.small.legSets;
+    }
+  }
+  return st;
+}
 function load() {
-  const st = _load();
+  const st = migrate(_load());
   try { st.settings.apiKey = localStorage.getItem("barsel:apikey") || st.settings.apiKey || ""; } catch {}
   return st;
 }
@@ -89,7 +102,7 @@ const hasData = d => !!d && (d.goDone || Object.values(d.items || {}).some(Boole
 const gh = GHBackup({
   path: "barsel.json", tokenSlot: "barsel:ghtoken", label: "Barsel",
   snapshot: () => { const { apiKey, ...settings } = S.settings; return { ...S, settings, cache: undefined }; },
-  restore: data => { const key = S.settings.apiKey; S = { ...structuredClone(DEFAULTS), ...data, cache: S.cache, settings: { ...DEFAULTS.settings, ...data.settings, apiKey: key } }; save(); render(); toast("Your logs were restored from the backup"); },
+  restore: data => { const key = S.settings.apiKey; S = migrate({ ...structuredClone(DEFAULTS), ...data, cache: S.cache, settings: { ...DEFAULTS.settings, ...data.settings, apiKey: key } }); save(); render(); toast("Your logs were restored from the backup"); },
   hasLocalData: () => Object.values(S.days).some(hasData) || Object.values(S.tests.w1 || {}).some(v => v !== "" && v != null),
   onChange: () => { if (tab === "settings") renderBackupStatus(); },
 });
@@ -297,9 +310,12 @@ function viewToday(p) {
   const behind = behindGroups(dIso, p);
   h += `<div class="card"><h2>Small sessions · baby awake</h2>`;
   if (behind.length) h += `<div class="muted small">Behind over the last 7 days: ${behind.map(b => GROUPS[b.g]).join(", ")}. Catch-up added below – only the gap, not the full missed volume.</div>`;
+  let lastGroup = null;
   for (const s of [...p.small, ...behind.map(b => catchUp(b.g, p.week, b.focus))]) {
     const v = D.small[s.key] || 0, pct = Math.min(100, Math.round(v / s.target * 100));
-    h += `<div class="ex"><div class="row between"><div><div class="name">${esc(s.title)}${s.key.startsWith("catch_") ? ' <span class="pill warn">catch-up</span>' : ""}</div><div class="rx">${esc(s.rx)}</div></div>
+    if (s.group && s.group !== lastGroup) h += `<h3>${esc(s.group)}</h3>`;
+    lastGroup = s.group || null;
+    h += `<div class="ex ${s.group ? "in-group" : ""}"><div class="row between"><div><div class="name">${esc(s.title)}${s.key.startsWith("catch_") ? ' <span class="pill warn">catch-up</span>' : ""}</div><div class="rx">${esc(s.rx)}</div></div>
       <div class="row"><button class="big" data-small="${s.key}" data-step="-${s.step}">−</button><span class="mono" style="min-width:56px;text-align:center">${v}/${s.target}</span><button class="big" data-small="${s.key}" data-step="${s.step}">+</button></div></div>
       <div class="bar"><i style="width:${pct}%"></i></div></div>`;
   }
