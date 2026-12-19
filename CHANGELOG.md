@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https
 Add new entries under **[Unreleased]**; `npm run release` moves them to the new version.
 
 ## [Unreleased]
+### Changed
+- Barsel: “Legs with the baby” is now a superset with two counters (split squat → legs, hip thrust → hinge); old combined logs are migrated
 ### Fixed
 - Barsel: muscle balance ignored every day before the plan start date, and capped small-session sets at the plan – both now count
 ### Added

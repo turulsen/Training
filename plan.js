@@ -165,9 +165,10 @@ function smallSessions(dayType, w) {
   return [
     { key: "pullReps", mg: ["pull"], title: `Pull-ups · ${sets} × ${p.pull}`, rx: "Straight sets, not clusters. Spread through the day, never to failure. Each + is one set.", target: sets * p.pull, step: p.pull },
     { key: "pushReps", mg: ["push"], title: `Push-ups · ${sets} × ${p.push}`, rx: (w >= 11 ? "Feet elevated. " : "") + "Straight sets, stop 5–10 short of max. Each + is one set.", target: sets * p.push, step: p.push },
-    lower
-      ? { key: "legSets", mg: [], title: "Mobility instead of legs", rx: "Couch stretch, 90/90 hips, deep squat hold – 5 min. Legs got their work in GO.", target: 1, step: 1 }
-      : { key: "legSets", mg: ["legs", "hinge"], title: "Legs with the baby · 3 rounds", rx: "Split squat holding him 10/leg (slow), hip thrust with him on your hips 15. No jumping while holding him.", target: 3, step: 1 },
+    ...(lower
+      ? [{ key: "mobility", mg: [], title: "Mobility instead of legs", rx: "Couch stretch, 90/90 hips, deep squat hold – 5 min. Legs got their work in GO.", target: 1, step: 1 }]
+      : [{ key: "legSplit", mg: ["legs"], group: "Legs with the baby · superset, 3 rounds", title: "Split squat holding him", rx: "10 / leg, slow. No jumping while holding him.", target: 3, step: 1 },
+         { key: "legThrust", mg: ["hinge"], group: "Legs with the baby · superset, 3 rounds", title: "Hip thrust with him on your hips", rx: "15, squeeze at the top.", target: 3, step: 1 }]),
     { key: "coreSets", mg: ["core"], title: "Evening core · 5 min", rx: "Hollow hold, side plank, dead bug – 2 rounds.", target: 1, step: 1 },
   ];
 }

@@ -70,6 +70,21 @@ async function page() {
   ok((await pg.textContent("main")).includes("+ 3 bonus"), "barsel: Week tab shows the bonus sets");
 }
 
+// ---- Barsel: legs superset is two counters; old combined counter is migrated ----
+{
+  const pg = await page();
+  await pg.addInitScript(`localStorage.setItem('barsel:v1', JSON.stringify({settings:{start:'2027-01-04'}, days:{'2027-01-09':{go:{},small:{legSets:2},cardio:{}},'2027-01-07':{go:{},small:{legSets:1},cardio:{}}}}))`);
+  await pg.goto(`${base}/index.html`);
+  const d = await pg.evaluate("JSON.stringify([S.days['2027-01-09'].small, S.days['2027-01-07'].small])");
+  ok(d === '[{"legSplit":2,"legThrust":2},{"mobility":1}]', `barsel: old legs counter migrated per day type (${d})`);
+  await pg.click("[data-nav='1']");   // Tue 12 Jan, upper day → legs superset shown
+  await pg.click("[data-small=legSplit][data-step='1']");
+  const b = await pg.evaluate("JSON.stringify(S.days['2027-01-12'].small)");
+  ok(b === '{"legSplit":1}', `barsel: split squat logged without hip thrust (${b})`);
+  ok(await pg.isVisible("text=Legs with the baby · superset, 3 rounds"), "barsel: superset header shown");
+  ok(pg.errors.length === 0, `barsel: no JS errors in superset test ${pg.errors.join(" | ")}`);
+}
+
 // ---- Barsel: storage nearly full from an old oversized cache ----
 {
   const pg = await page();
