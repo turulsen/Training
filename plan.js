@@ -157,20 +157,60 @@ function cardio(kind, w) {
 }
 
 // ---- Small sessions (baby awake) ------------------------------------------
-function smallSessions(dayType, w) {
-  const p = weekParams(w);
-  const upper = dayType === "upperA" || dayType === "upperB";
-  const lower = dayType === "lowerA" || dayType === "lowerB";
-  const sets = upper ? 3 : 5;
-  return [
-    { key: "pullReps", mg: ["pull"], title: `Pull-ups · ${sets} × ${p.pull}`, rx: "Straight sets, not clusters. Spread through the day, never to failure. Each + is one set.", target: sets * p.pull, step: p.pull },
-    { key: "pushReps", mg: ["push"], title: `Push-ups · ${sets} × ${p.push}`, rx: (w >= 11 ? "Feet elevated. " : "") + "Straight sets, stop 5–10 short of max. Each + is one set.", target: sets * p.push, step: p.push },
-    ...(lower
-      ? [{ key: "mobility", mg: [], title: "Mobility instead of legs", rx: "Couch stretch, 90/90 hips, deep squat hold – 5 min. Legs got their work in GO.", target: 1, step: 1 }]
-      : [{ key: "legSplit", mg: ["legs"], group: "Legs with the baby · superset, 3 rounds", title: "Split squat holding him", rx: "10 / leg, slow. No jumping while holding him.", target: 3, step: 1 },
-         { key: "legThrust", mg: ["hinge"], group: "Legs with the baby · superset, 3 rounds", title: "Hip thrust with him on your hips", rx: "15, squeeze at the top.", target: 3, step: 1 }]),
-    { key: "coreSets", mg: ["core"], title: "Evening core · 5 min", rx: "Hollow hold, side plank, dead bug – 2 rounds.", target: 1, step: 1 },
-  ];
+// Rotates daily so small sessions complement the day's GO session instead of repeating it:
+// no push on the push GO day, no pull on the pull GO day, no extra legs on lower days or before the long run.
+// Reps per tier: [build/deload/test, load (wk 6–9), peak (wk 11–14)]. Straight sets, stop 2–3 reps short of failure.
+const ROT = {
+  chin:     { t: "Chin-ups", rx: "Underhand grip, full hang at the bottom.", r: [4, 5, 6], sets: 5 },
+  neutral:  { t: "Neutral-grip pull-ups", rx: "Palms facing, chest to the bar.", r: [4, 5, 6], sets: 5 },
+  invrow:   { t: "Inverted rows under the table", rx: "Body straight, chest to the table edge, 1 s squeeze.", r: [8, 10, 12], sets: 5 },
+  pullup:   { t: "Pull-ups", rx: "Overhand, full range.", r: [4, 5, 6], sets: 5 },
+  negative: { t: "Pull-up negatives", rx: "Jump up, 5 s down. Quality over count.", r: [2, 3, 3], sets: 4 },
+  hang:     { t: "Dead hang + scap pull-ups", rx: "30–45 s hang, then 8 scap pull-ups. One tap per round.", r: [1, 1, 1], sets: 3, perRound: true },
+  pike:     { t: "Pike push-ups", rx: "Hips high, head to a spot in front of the hands.", r: [8, 10, 12], sets: 5 },
+  deficit:  { t: "Deficit push-ups", rx: "Hands on the KBs or books, chest below hand level.", r: [15, 18, 20], sets: 5 },
+  archer:   { t: "Archer push-ups", rx: "Reps per side. Slow on the bent arm.", r: [5, 6, 8], sets: 4 },
+  planche:  { t: "Pseudo-planche push-ups", rx: "Hands by the hips, lean forward.", r: [8, 10, 12], sets: 5 },
+  diamond:  { t: "Diamond push-ups", rx: "Hands together under the chest, elbows close.", r: [12, 15, 18], sets: 5 },
+  decline:  { t: "Decline push-ups", rx: "Feet on the sofa.", r: [12, 15, 18], sets: 4 },
+  pistol:   { t: "Pistol squat to box", rx: "Per leg, slow down. Lower the box as it gets easy.", r: [5, 6, 8], sets: 3 },
+  cossack:  { t: "Cossack squats", rx: "Per side, heel down, deep.", r: [6, 8, 8], sets: 3 },
+  splitB:   { t: "Split squat holding him", rx: "Per leg, 3 s down. No jumping while holding him.", r: [10, 10, 12], sets: 3 },
+  calf:     { t: "Single-leg calf raises", rx: "Per leg, on a step, full stretch. Running durability.", r: [15, 20, 20], sets: 3 },
+  thrustB:  { t: "Hip thrust with him on your hips", rx: "Squeeze 2 s at the top.", r: [15, 15, 20], sets: 3 },
+  slbridge: { t: "Single-leg glute bridge", rx: "Per leg, shoulders on the floor.", r: [10, 12, 12], sets: 3 },
+  nordic:   { t: "Nordic curl negatives", rx: "After the long run. Feet under the sofa, 4–5 s down, push back up.", r: [3, 4, 5], sets: 3 },
+};
+// JS getDay(): 0 Sun … 6 Sat
+const SMALL_ROTATION = {
+  0: { pull: "hang",     push: "decline", legs: "calf",    hinge: "nordic" },
+  1: { pull: "chin",     push: "pike",    legs: null,      hinge: null },
+  2: { pull: "neutral",  push: null,      legs: "pistol",  hinge: "thrustB" },
+  3: { pull: "invrow",   push: "deficit", legs: "cossack", hinge: "slbridge" },
+  4: { pull: "pullup",   push: "archer",  legs: null,      hinge: null },
+  5: { pull: null,       push: "planche", legs: "splitB",  hinge: "thrustB" },
+  6: { pull: "negative", push: "diamond", legs: null,      hinge: null },
+};
+function smallSessions(dayType, w, weekday) {
+  const p = weekParams(w), lower = dayType === "lowerA" || dayType === "lowerB";
+  const tier = p.deload || p.test || w <= 5 ? 0 : w <= 9 ? 1 : 2;
+  const rot = SMALL_ROTATION[weekday ?? 1];
+  const item = (key, mg, id, group) => {
+    const x = ROT[id], reps = x.r[tier];
+    return { key, mg: [mg], group, title: x.perRound ? `${x.t} · ${x.sets} rounds` : `${x.t} · ${x.sets} × ${reps}`,
+      rx: x.rx + (x.perRound ? "" : " Each + is one set."), target: x.sets * reps, step: reps };
+  };
+  const out = [];
+  if (rot.pull) out.push(item("pullReps", "pull", rot.pull));
+  if (rot.push) out.push(item("pushReps", "push", rot.push));
+  if (lower) out.push({ key: "mobility", mg: [], title: "Mobility instead of legs", rx: "Couch stretch, 90/90 hips, deep squat hold – 5 min. Legs got their work in GO.", target: 1, step: 1 });
+  else {
+    const g = weekday === 0 ? "After the long run" : "Legs + glutes · superset, 3 rounds";
+    if (rot.legs) out.push(item("legSplit", "legs", rot.legs, g));
+    if (rot.hinge) out.push(item("legThrust", "hinge", rot.hinge, g));
+  }
+  out.push({ key: "coreSets", mg: ["core"], title: "Evening core · 5 min", rx: "Hollow hold, side plank, dead bug – 2 rounds.", target: 1, step: 1 });
+  return out;
 }
 
 // ---- Weekly template --------------------------------------------------------
@@ -200,7 +240,7 @@ function dayPlan(date, startDate, eq) {
     goType: t.go,
     go: t.go ? goSession(t.go, week, eq) : null,
     cardio: t.cardio.map(c => ({ ...cardio(c, week), kind: c === "walk" ? "walk" : "run" })),
-    small: smallSessions(t.go, week),
+    small: smallSessions(t.go, week, d.getDay()),
   };
 }
 
