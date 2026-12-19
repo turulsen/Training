@@ -5,6 +5,8 @@ Add new entries under **[Unreleased]**; `npm run release` moves them to the new 
 
 ## [Unreleased]
 ### Added
+- keygen.html: generates the notification key pair in the browser (nothing sent or stored), for setup without a computer
+### Added
 - Both: push notifications – 07:00 plan, 12:30 nudge if nothing is logged, 18:30 nudge if the minimum day / streak is at risk; sent by a scheduled job in the private data repo (switch on in Setup / Indstillinger)
 ### Fixed
 - Both: phones kept running old app files after an update – every push now gets a unique build stamp, and the apps reload onto a newer build by themselves
