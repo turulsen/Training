@@ -43,7 +43,7 @@ function ex(eq) {
 
 const GROUPS = { push: "Push", pull: "Pull", legs: "Legs", hinge: "Hinge", core: "Core" };
 function muscleGroup(name) {
-  if (/deadlift|RDL|swing/i.test(name)) return "hinge";
+  if (/deadlift|RDL|swing|leg curl|nordic/i.test(name)) return "hinge";
   if (/pull-up|row|pull-down|face pull|curl/i.test(name)) return "pull";
   if (/squat|split|pistol|cossack|calf/i.test(name)) return "legs";
   if (/push-up|press|dip|lateral|planche/i.test(name)) return "push";
@@ -89,7 +89,7 @@ function goSession(type, w, eq) {
           { ex: w >= 6 ? "Pistol squat (to box if needed)" : "Cossack squat 10 kg", rx: "max − 2 / side", log: "sets", n: R, key: "pistol" }] },
         p.finisher && { name: "Finisher · 4 min", items: [
           { ex: "Sissy squat", rx: "2 × max", log: "none" },
-          { ex: "Single-leg calf raise on step", rx: "2 × 20 / leg", log: "none" }] },
+          { ex: "Sliding leg curl (towel or socks on the floor)", rx: "2 × max, hips up, slow return. Hamstrings at the knee.", log: "sets", n: 2, key: "legcurl" }] },
       ].filter(Boolean)
     },
     upperA: {
@@ -175,21 +175,27 @@ const ROT = {
   decline:  { t: "Decline push-ups", rx: "Feet on the sofa.", r: [12, 15, 18], sets: 4 },
   pistol:   { t: "Pistol squat to box", rx: "Per leg, slow down. Lower the box as it gets easy.", r: [5, 6, 8], sets: 3 },
   cossack:  { t: "Cossack squats", rx: "Per side, heel down, deep.", r: [6, 8, 8], sets: 3 },
-  splitB:   { t: "Split squat holding him", rx: "Per leg, 3 s down. No jumping while holding him.", r: [10, 10, 12], sets: 3 },
+  splitB:   { t: "1½ split squat holding him", rx: "Per leg: 4 s down, half up, down, up. He's only ~9 kg, so tempo makes it count – stop 2 reps short of failure. No jumping while holding him.", r: [8, 10, 12], sets: 3 },
   calf:     { t: "Single-leg calf raises", rx: "Per leg, on a step, full stretch. Running durability.", r: [15, 20, 20], sets: 3 },
-  thrustB:  { t: "Hip thrust with him on your hips", rx: "Squeeze 2 s at the top.", r: [15, 15, 20], sets: 3 },
+  thrustB:  { t: "Hip thrust with him on your hips", rx: "Shoulders on the sofa, 3 s hold at the top, slow down. Go to ~2 short of failure – add reps if it's easy.", r: [20, 25, 30], sets: 3 },
   slbridge: { t: "Single-leg glute bridge", rx: "Per leg, shoulders on the floor.", r: [10, 12, 12], sets: 3 },
+  candle:   { t: "Candlesticks", rx: "Lying, legs and hips up to a shoulder stand, lower in 3 s.", r: [8, 10, 12], sets: 3 },
+  crunch:   { t: "Crunches, 2 s squeeze", rx: "Slow. Hold the 10 kg KB on the chest once 25 is easy.", r: [15, 20, 25], sets: 3 },
+  accordion:{ t: "Accordions (seated tucks)", rx: "Lean back on the hands, knees in and out, feet off the floor.", r: [15, 18, 20], sets: 3 },
+  sidecph:  { t: "Side plank + Copenhagen plank", rx: "30 s side plank, then 20 s Copenhagen, each side. One tap per round.", r: [1, 1, 1], sets: 2, perRound: true },
+  revcrunch:{ t: "Reverse crunches + dead bug", rx: "Reverse crunches, then 8 dead bugs per side.", r: [12, 15, 18], sets: 3 },
+  hanging:  { t: "Hanging knee → leg raises", rx: "Knees to chest; straight legs once 10 is easy. No swinging.", r: [8, 10, 12], sets: 3 },
   nordic:   { t: "Nordic curl negatives", rx: "After the Sunday run. Feet under the sofa, 4–5 s down, push back up.", r: [3, 4, 5], sets: 3 },
 };
 // JS getDay(): 0 Sun … 6 Sat
 const SMALL_ROTATION = {
-  0: { pull: "hang",     push: "decline", legs: "calf",    hinge: "nordic" },
-  1: { pull: "chin",     push: "pike",    legs: null,      hinge: null },
-  2: { pull: "neutral",  push: null,      legs: "pistol",  hinge: "thrustB" },
-  3: { pull: "invrow",   push: "deficit", legs: "cossack", hinge: "slbridge" },
-  4: { pull: "pullup",   push: "archer",  legs: null,      hinge: null },
-  5: { pull: null,       push: "planche", legs: "splitB",  hinge: "thrustB" },
-  6: { pull: "negative", push: "diamond", legs: null,      hinge: null },
+  0: { pull: "hang",     push: "decline", legs: "calf",    hinge: "nordic", core: null },
+  1: { pull: "chin",     push: "pike",    legs: null,      hinge: null, core: "candle" },
+  2: { pull: "neutral",  push: null,      legs: "pistol",  hinge: "thrustB", core: "crunch" },
+  3: { pull: "invrow",   push: "deficit", legs: "cossack", hinge: "slbridge", core: "accordion" },
+  4: { pull: "pullup",   push: "archer",  legs: null,      hinge: null, core: "sidecph" },
+  5: { pull: null,       push: "planche", legs: "splitB",  hinge: "thrustB", core: "revcrunch" },
+  6: { pull: "negative", push: "diamond", legs: null,      hinge: null, core: "hanging" },
 };
 function smallSessions(dayType, w, weekday) {
   const p = weekParams(w), lower = dayType === "lowerA" || dayType === "lowerB";
@@ -209,7 +215,7 @@ function smallSessions(dayType, w, weekday) {
     if (rot.legs) out.push(item("legSplit", "legs", rot.legs, g));
     if (rot.hinge) out.push(item("legThrust", "hinge", rot.hinge, g));
   }
-  out.push({ key: "coreSets", mg: ["core"], title: "Evening core · 5 min", rx: "Hollow hold, side plank, dead bug – 2 rounds.", target: 1, step: 1 });
+  if (rot.core) out.push({ ...item("coreSets", "core", rot.core), title: `Evening core · ${ROT[rot.core].t}${ROT[rot.core].perRound ? ` · ${ROT[rot.core].sets} rounds` : ` · ${ROT[rot.core].sets} × ${ROT[rot.core].r[tier]}`}` });
   return out;
 }
 

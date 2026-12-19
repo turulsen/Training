@@ -86,6 +86,21 @@ async function page() {
   ok(pg.errors.length === 0, `barsel: no JS errors in superset test ${pg.errors.join(" | ")}`);
 }
 
+// ---- Barsel: plan sanity – muscle groups and rotation ----
+{
+  const pg = await page();
+  await pg.goto(`${base}/index.html`);
+  const r = await pg.evaluate(`(() => {
+    const lb = dayPlan(new Date("2027-01-14T12:00:00"), "2027-01-04", {});
+    const curl = lb.go.blocks.flatMap(b => b.items).find(i => /leg curl/i.test(i.ex));
+    const sun = dayPlan(new Date("2027-01-17T12:00:00"), "2027-01-04", {}).small.map(s => s.key);
+    const mon = dayPlan(new Date("2027-01-11T12:00:00"), "2027-01-04", {}).small.find(s => s.key === "coreSets");
+    return { curl: curl && curl.mg, sunCore: sun.includes("coreSets"), monCore: mon && mon.title };
+  })()`);
+  ok(r.curl === "hinge", `barsel: sliding leg curl counts as hinge (got ${r.curl})`);
+  ok(!r.sunCore && /Candlesticks/.test(r.monCore || ""), "barsel: core rotation – candlesticks Monday, Sunday off");
+}
+
 // ---- Barsel: storage nearly full from an old oversized cache ----
 {
   const pg = await page();
