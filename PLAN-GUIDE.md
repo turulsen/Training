@@ -25,7 +25,8 @@ Personal logs never go in this repo – they are backed up automatically to the 
 | Max HR | 193 | run, Dec 2026 (sustained climb) |
 | Resting HR | 45–49 | Garmin |
 | Threshold HR (LTHR) | ~167 | 66-min run avg 162, Dec 2026 – recheck at week 1 test |
-| Zones | Z1 <113 · Z2 113–132 · Z3 133–150 (avoid) · Z4 151–169 · Z5 >169 | calibrated; **Z2 ceiling may rise to ~138** after the week-1 aerobic threshold test |
+| Zones | Z1 <113 · Z2 113–132 · Z3 133–150 (avoid) · Z4 151–169 · Z5 >169 | calibrated; **confirmed 27 Dec 2026**: steady 137 bpm needed walk breaks and still drifted 9 % (pace 8:15 → 8:58 at the same HR) → 137 is above the aerobic threshold, Z2 stays ≤ 132 |
+| Aerobic base | Weak relative to the engine: across 2026, 5:30–5:50/km averaged ~147 bpm (150–160 on runs > 25 min); true Z2 is currently a ~8:00–9:00/km jog with walk breaks. **Progress metric: pace at ~130 bpm on the Sunday run** (target: towards 7:00/km by April) | intervals.icu export |
 | Interval recovery | walk/jog until HR ≤ 120 | rule – never timed recoveries |
 | VO2max | Garmin 48 (≈80th percentile, men 30–39); HR/pace estimate ~50–54 | Dec 2026 |
 | Running baseline | 403 km in 2026, ~8 km/week, 22 weeks with no run; easy pace ~5:30–5:50 at ~140 bpm, flat all year | intervals.icu export |
@@ -116,7 +117,8 @@ When the leave ends, the constraint flips: fewer daytime windows, but longer ses
 
 - [ ] Numb feet after ~5 km (since age 19, any shoe; gone instantly with shoes off, loose laces help → shoe pressure on the top of the foot). Shoe test runs in the app on run days; if every step fails → sports physio.
 
-- [ ] Week 1 Sunday aerobic threshold test → decide Z2 ceiling (132 or ~138) and update `PLAN.zones` + intervals.icu + Garmin.
+- [x] Z2 ceiling test (27 Dec 2026): stays at 132.
+- [ ] Set intervals.icu and Garmin to the calibrated zones so every tool shows the same Z2.
 - [ ] Replace the cluster openers in section 2 with the week-1 test results.
 - [ ] 2×16 kg kettlebells / rings / vest – buy or decide not to.
 - [ ] Confirm notifications arrive on both phones.

@@ -151,7 +151,7 @@ function cardio(kind, w) {
   const p = weekParams(w), z = PLAN.zones;
   const gate = `Easy jog or walk until HR ≤ ${z.recovery} before the next rep. Free-run mode, no structured workout.`;
   switch (kind) {
-    case "z2": return { title: `Z2 stroller run · ${p.z2} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}. Expect 6:30–7:00/km or slower with the stroller – judge by HR, never by pace. Save it as a non-"Run" activity so Garmin VO2max isn't dragged down.` };
+    case "z2": return { title: `Z2 stroller run · ${p.z2} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}. For now that's a slow jog with walk breaks (solo ~8:00–9:00/km at 132, slower with the stroller) – judge by HR, never by pace. Save it as a non-"Run" activity so Garmin VO2max isn't dragged down.` };
     case "walk": return { title: "Walk · 45–90 min", rx: `Stroller or carrier, Z1–Z2 (<${z.z2[1]}). Carrier = walking only, no running or bouncing. Most of the daily kcal comes from this.` };
     case "wedIntervals": return p.wed
       ? { title: `Threshold intervals, stroller · ${p.wed}`, rx: `10 min Z2 warm-up on a flat loop (Brabrand Sø) → ${p.wed} at HR 155–165: comfortably hard, a few words possible, steady pace. 2 min easy jog between – not HR-gated, this isn't VO2max work. Don't chase the HR above 165. Wrist strap on, switch pushing hand every few minutes. 5–10 min cool-down. Save as a non-"Run" activity. Icy paths → move it or run it solo.` }
@@ -159,8 +159,7 @@ function cardio(kind, w) {
     case "satIntervals": return p.sat.includes("trial")
       ? { title: `Solo ${p.sat}`, rx: "No stroller. 10 min easy + 3 strides → all-out 5 km, last 400 m flat out (checks max HR). Log time on the Tests tab. Save as Run – this one feeds Garmin VO2max." }
       : { title: `VO2max intervals, solo · ${p.sat}`, rx: `No stroller, wife at home. 10–15 min Z2 → ${p.sat} at HR > ${z.z5} (${w >= 11 ? "reach it within 90 s and hold it – more time above 169 per rep is the progression, not more reps" : "aim to reach it by minute 2"}). ${gate} Save as Run – this is the run Garmin should estimate VO2max from.` };
-    case "long": if (w === 1) return { title: "Aerobic threshold test · 45 min", rx: "Solo, no stroller, flat route. 10 min easy, then 35 min at a steady 135–138 bpm. Save as Run. Claude checks the heart-rate drift in intervals.icu: under 5 % → Z2 ceiling goes up to ~138." };
-      return { title: `${p.long >= 60 ? "Long Z2 run" : "Sunday Z2 run"} · ${p.long} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}, stroller or solo. Counts for the km competition. If HR drifts above ${z.z2[1]}, walk 1 min.` };
+    case "long": return { title: `${p.long >= 60 ? "Long Z2 run" : "Sunday Z2 run"} · ${p.long} min`, rx: `HR ${z.z2[0]}–${z.z2[1]}, stroller or solo. Jog/walk is fine for now: walk as soon as HR passes ${z.z2[1]}, jog again when it drops. Track your pace at ~130 bpm – when it moves from ~8:30 towards 7:00, the base is building.` };
   }
 }
 
