@@ -5,6 +5,8 @@ Add new entries under **[Unreleased]**; `npm run release` moves them to the new 
 
 ## [Unreleased]
 ### Changed
+- Barsel: week 1 Sunday is a normal Sunday Z2 run (the Z2 ceiling test was done on 27 Dec – Z2 stays ≤ 132); Z2 run texts now say jog/walk is expected and name the progress metric (pace at ~130 bpm)
+### Changed
 - Barsel: Wednesday stroller sessions are threshold intervals from week 4 (155–165 bpm, 3 × 6 → 2 × 15 min) instead of VO2max intervals – the 5K test showed threshold endurance is the limiter, and a steady effort suits the stroller
 ### Added
 - Barsel: shoe test for numb feet on run days – window lacing + heel lock → elastic laces → thinner socks → gaiter; one-tap result after each run, escalates after 2 numb runs, solved after 2 numb-free runs
